@@ -1,0 +1,1767 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="麻雀点数">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0a3a2b">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>麻雀点数管理</title>
+<style>
+:root{--gold:#e0bc6c;--text:#f4ebd8;--sub:#b3ac98;--led:#ffc857;--green:#7bd89a;--red:#ff8a78;--line:rgba(224,188,108,.28);
+--sans:-apple-system,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",Roboto,"Yu Gothic UI",sans-serif;
+--serif:"Hiragino Mincho ProN","Noto Serif JP","Noto Serif CJK JP","Yu Mincho",serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#06120e;overscroll-behavior:none}
+body{font:16px/1.45 var(--sans);color:var(--text);-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+#bg{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 45%,#1c6b50,#0d4433 50%,#04170f)}
+#bg:after{content:"";position:absolute;inset:0;opacity:.5;background-image:radial-gradient(circle at 50% 100%,transparent 9px,rgba(255,241,201,.07) 10px,transparent 11px,transparent 19px,rgba(255,241,201,.07) 20px,transparent 21px);background-size:44px 22px}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{position:relative;width:100%;height:100%}
+#stage>.card{position:absolute;padding:0;display:block;overflow:visible}
+.card canvas{display:block;width:100%;height:100%}
+.bar{position:absolute;display:flex;gap:6px}
+.btn{min-height:46px;min-width:0;padding:6px 10px;border-radius:12px;font-weight:700;border:1px solid rgba(224,188,108,.5);background:linear-gradient(#24332d,#131d19);line-height:1.2;overflow-wrap:anywhere}
+.btn.gold{color:#17130a;border-color:#fff1c9;background:linear-gradient(#f7de9c,#c7963b)}
+.btn.red{border-color:#e2503c;background:linear-gradient(#9c2e22,#5e1710)}
+.btn.off{opacity:.45}
+.btn:active,.chip:active,.row.tap:active{filter:brightness(1.25)}
+.bar .btn{flex:1;min-height:0;padding:2px;font-size:clamp(11px,3.7vmin,17px)}
+.bar .btn.gold{flex:1.35}
+.home{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;padding:18px}
+.home>div{margin:auto;width:100%;max-width:460px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.home h1{font:700 clamp(22px,7.5vmin,38px)/1.3 var(--serif);color:var(--gold);letter-spacing:.1em;text-shadow:0 2px 8px #000}
+.home canvas{width:100%;height:clamp(80px,30vmin,200px)}
+.two{display:flex;gap:8px}.two>*{flex:1;min-width:0}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.68);display:flex;justify-content:center}
+.panel{width:100%;max-width:660px;display:flex;flex-direction:column;min-height:0;background:linear-gradient(#17231f,#0b1210);border:1px solid rgba(224,188,108,.65);border-radius:16px;overflow:hidden;margin:4px}
+.head{display:flex;align-items:center;gap:8px;padding:2px 4px 0 14px;flex:none}
+.head h2{flex:1;min-width:0;font:700 18px/1.3 var(--serif);color:var(--gold);overflow-wrap:anywhere}
+.x{width:46px;height:46px;font-size:20px;color:var(--sub);flex:none}
+.rule{height:1px;margin:0 14px;background:linear-gradient(90deg,var(--gold),rgba(224,188,108,.06));flex:none}
+.body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 14px 14px;display:flex;flex-direction:column;gap:6px}
+.body>*{flex:none}
+.foot{display:flex;gap:8px;padding:6px 10px 8px;flex:none}
+.foot:empty{display:none}
+.foot .btn{flex:1}.foot .btn.gold,.foot .btn.red{flex:1.6}
+h3{font-size:13px;color:var(--gold);margin-top:10px}
+.note{font-size:13px;color:var(--sub);white-space:pre-line}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:42px;min-width:48px;max-width:100%;padding:5px 13px;border-radius:21px;font-weight:700;font-size:15px;border:1px solid var(--line);background:linear-gradient(#1e2a26,#16201c);overflow-wrap:anywhere}
+.chip.on{color:#17130a;border-color:#fff1c9;background:linear-gradient(#f7de9c,#d2a24a)}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 14px;border-radius:12px;border:1px solid rgba(224,188,108,.16);background:linear-gradient(#1a2521,#141d1a);text-align:left}
+.row b{flex:1 1 auto;min-width:40%;overflow-wrap:anywhere}
+.row span{flex:0 1 auto;color:var(--gold);font-size:14px;text-align:right;overflow-wrap:anywhere;white-space:pre-line}
+.box{border:1px solid var(--line);border-radius:12px;background:#0b1210;padding:8px 12px;white-space:pre-line;overflow-wrap:anywhere}
+.chg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 14px;font-weight:700}
+.chg>*:nth-child(3n+1){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chg>*:nth-child(3n+2),.chg>*:nth-child(3n){text-align:right}
+.led{color:var(--led)}.up{color:var(--green)}.dn{color:var(--red)}.sub{color:var(--sub)}
+.big{font-size:21px;font-weight:700;text-align:center;color:var(--led)}
+.item{border:1px solid rgba(224,188,108,.16);border-radius:10px;background:linear-gradient(#1a2521,#141d1a);padding:7px 12px;font-size:14px;overflow-wrap:anywhere}
+.item .pl{color:var(--gold);font-weight:700;font-size:13px}
+.cols{display:flex;margin-top:3px;font-size:12px;text-align:center}.cols>div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rank{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(#1a2521,#111916)}
+.rank.top{background:linear-gradient(#6b5020,#2e220c);border-color:#f1d897}
+.medal{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 22px var(--serif);color:#17130a;background:radial-gradient(circle at 35% 30%,#fff0b8,#b8862b)}
+.medal.r2{background:radial-gradient(circle at 35% 30%,#f2f5f7,#8793a0)}.medal.r3{background:radial-gradient(circle at 35% 30%,#f0b98a,#8a4b22)}.medal.r4{background:#3b4640;color:var(--text)}
+.rank>div{flex:1;min-width:0;overflow-wrap:anywhere}.rank small{display:block;color:var(--sub);font-size:13px}
+.rank strong{font-size:22px;flex:none}
+input[type=text]{width:100%;font-size:20px;padding:10px 12px;border-radius:10px;border:1px solid #8c6b2d;background:#0a100e;-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+table{width:100%;border-collapse:collapse;font-size:clamp(11px,3.3vw,14px);table-layout:fixed;text-align:center}td,th{padding:5px 1px;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere}th,td:first-child{color:var(--gold)}
+.dice{display:flex;justify-content:center;gap:24px}.dice canvas{width:clamp(70px,24vmin,120px);height:clamp(70px,24vmin,120px)}
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:88vw;width:max-content;padding:10px 16px;border-radius:14px;background:#3a423e;box-shadow:0 4px 16px #000;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;text-align:center}
+#toast.on{opacity:1}
+#fly{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
+#off{position:fixed;left:0;right:0;top:0;padding:calc(4px + env(safe-area-inset-top)) 10px 5px;background:#9c2e22;text-align:center;font-size:13px;font-weight:700;z-index:8;display:none}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:7;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,var(--c),rgba(0,0,0,.35) 75%)}
+#fx.on{display:flex;animation:fade 1.25s both}
+#fx div{width:100%;padding:3vmin 4px;text-align:center;background:rgba(10,6,5,.9);border:solid var(--gold);border-width:3px 0;animation:pop .22s both}
+#fx canvas{display:block;width:100%}
+#fx span{display:block;padding:0 12px;font:700 clamp(17px,5vmin,30px)/1.3 var(--sans);color:#ffe9b8;text-shadow:0 1px 2px #000;overflow-wrap:anywhere}
+#fx span:empty{display:none}
+@keyframes pop{from{transform:scale(2.2);opacity:0}}
+@keyframes fade{0%{opacity:0}12%,72%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#fx div{animation:none}}
+@media (max-height:420px){.x{width:40px;height:36px}.btn{min-height:40px}.chip{min-height:38px}.row{min-height:44px;padding:5px 12px}.head h2{font-size:16px}h3{margin-top:4px}}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="app"><div id="stage"></div></div>
+<canvas id="fly"></canvas>
+<div id="off">つながっていません。つなぎ直しています…</div>
+<div id="fx" role="status"><div><canvas></canvas><span></span></div></div>
+<div id="toast" role="status"></div>
+<script>window.MJ_DIRECT = true;
+/* 端末同士を直接つなぐ（WebRTC）ための共通部分。親機（p2p-host.html）と相手のページ（pages/index.html）で使う。 */
+const P2P = (() => {
+  'use strict';
+  const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  const CHUNK = 12000, MAX = 4 * 1024 * 1024;
+
+  const b64 = a => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  function ipBytes(ip) {
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(ip)) { const b = ip.split('.').map(Number); return b.every(v => v < 256) ? b : null; }
+    if (!/^[0-9a-f:.]+$/i.test(ip) || !ip.includes(':')) return null;
+    const v4 = ip.match(/^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+    if (v4) ip = v4[1] + ((+v4[2] << 8) + +v4[3]).toString(16) + ':' + ((+v4[4] << 8) + +v4[5]).toString(16);
+    const [l, r] = ip.split('::'), a = l ? l.split(':') : [], b = r ? r.split(':') : [];
+    const full = r === undefined ? a : a.concat(Array(8 - a.length - b.length).fill('0'), b);
+    if (full.length !== 8) return null;
+    return full.flatMap(h => { const v = parseInt(h, 16); return [v >> 8, v & 255]; });
+  }
+  function ipText(b) {
+    if (b.length === 4) return Array.from(b).join('.');
+    const o = [];
+    for (let i = 0; i < 16; i += 2) o.push((b[i] << 8 | b[i + 1]).toString(16));
+    return o.join(':');
+  }
+  function pack(sdp) {
+    const get = re => { const m = sdp.match(re); if (!m) throw new Error('接続の情報が足りません'); return m[1]; };
+    const fp = get(/a=fingerprint:sha-256 ([0-9A-F:]+)/i).split(':').map(h => parseInt(h, 16));
+    const seen = new Set(), cands = [];
+    for (const m of sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (host|srflx)/gi)) {
+      const ip = ipBytes(m[1]);
+      if (!ip || seen.has(m[1] + m[2])) continue; // .local の名前は相手に伝わらないので除く
+      seen.add(m[1] + m[2]);
+      cands.push({ ip, port: +m[2], host: m[3].toLowerCase() === 'host' });
+    }
+    // インターネット側の住所（srflx）と IPv6 を優先して4つまで
+    cands.sort((a, b) => (a.host - b.host) || (b.ip.length - a.ip.length));
+    const bytes = [...fp];
+    for (const c of cands.slice(0, 4)) bytes.push((c.ip.length === 16 ? 1 : 0) | (c.host ? 2 : 0), c.port >> 8, c.port & 255, ...c.ip);
+    return { text: [get(/a=ice-ufrag:(\S+)/), get(/a=ice-pwd:(\S+)/), b64(bytes)].join('.'), count: cands.length, v6: cands.some(c => c.ip.length === 16), v4: cands.some(c => c.ip.length === 4) };
+  }
+  function unpack(text, offer) {
+    const [u, p, d] = text.split('.');
+    if (!/^[A-Za-z0-9+/]{4,256}$/.test(u || '') || !/^[A-Za-z0-9+/]{22,256}$/.test(p || '') || !/^[A-Za-z0-9_-]{43,400}$/.test(d || '')) throw new Error('読み取った内容が正しくありません');
+    const b = unb64(d), fp = Array.from(b.slice(0, 32)).map(v => v.toString(16).padStart(2, '0').toUpperCase()).join(':'), cands = [];
+    for (let i = 32; i + 3 <= b.length;) {
+      const n = b[i] & 1 ? 16 : 4, port = b[i + 1] << 8 | b[i + 2], ip = b.slice(i + 3, i + 3 + n);
+      if (ip.length < n) throw new Error('読み取った内容が途中で切れています');
+      const typ = b[i] & 2 ? 'host' : 'srflx';
+      cands.push(`candidate:${cands.length + 1} 1 udp ${typ === 'host' ? 2113937151 : 1677729535} ${ipText(ip)} ${port} typ ${typ}` + (typ === 'srflx' ? ` raddr ${n === 16 ? '::' : '0.0.0.0'} rport 0` : '') + ' generation 0');
+      i += 3 + n;
+    }
+    const sdp = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+      'a=ice-ufrag:' + u, 'a=ice-pwd:' + p, 'a=ice-options:trickle', 'a=fingerprint:sha-256 ' + fp, 'a=setup:' + (offer ? 'actpass' : 'active'), 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144', ''].join('\r\n');
+    return { sdp, cands };
+  }
+  const gathered = p => new Promise(r => {
+    if (p.iceGatheringState === 'complete') return r();
+    const t = setTimeout(r, 6000);
+    p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
+  });
+  const addAll = (pc, cands) => Promise.all(cands.map(c => pc.addIceCandidate({ candidate: c, sdpMid: '0', sdpMLineIndex: 0 }).catch(() => 0)));
+  const ufrag = text => text.split('.')[0];
+
+  /** 長い文字を分けて送り、受け取った側で元に戻す。 */
+  function sender(ch) {
+    return (head, text) => {
+      for (let i = 0, last; !last; i++) {
+        const part = text.slice(i * CHUNK, (i + 1) * CHUNK);
+        last = (i + 1) * CHUNK >= text.length;
+        if (ch.readyState !== 'open') return false;
+        ch.send(JSON.stringify(Object.assign({ k: i, e: last ? 1 : 0, t: part }, head)));
+      }
+      return true;
+    };
+  }
+  function receiver(done) {
+    const bufs = new Map();
+    let size = 0;
+    return m => {
+      const key = String(m.i);
+      const b = bufs.get(key) || [];
+      if (typeof m.t !== 'string' || m.k !== b.length || (size += m.t.length) > MAX || bufs.size > 32) { bufs.clear(); size = 0; return; }
+      b.push(m.t);
+      if (!m.e) { bufs.set(key, b); return; }
+      bufs.delete(key);
+      size = 0;
+      done(m, b.join(''));
+    };
+  }
+
+  /** 相手側。offer は「#O1.」の後ろの文字。 */
+  function guest(offer, on) {
+    const pc = new RTCPeerConnection({ iceServers: STUN }), waits = new Map();
+    let ch = null, seq = 0, o = null, lost = null;
+    const end = why => { if (!lost) { lost = why; waits.forEach(w => w(null)); waits.clear(); try { pc.close(); } catch (e) { /* 閉じている */ } on.close(why); } };
+    pc.addEventListener('datachannel', e => {
+      ch = e.channel;
+      const got = receiver((m, text) => { const w = waits.get(m.i); if (w) { waits.delete(m.i); w({ status: m.s, text }); } });
+      ch.addEventListener('message', ev => {
+        let m;
+        try { m = JSON.parse(ev.data); } catch (x) { return; }
+        if (m.v !== undefined) on.version(String(m.v));
+        else if (m.i !== undefined) got(m);
+      });
+      const opened = () => { ch.send(JSON.stringify({ hello: on.name || '' })); on.open(); };
+      if (ch.readyState === 'open') opened(); else ch.addEventListener('open', opened);
+      ch.addEventListener('close', () => end('切れました'));
+    });
+    let timer = null, going = false;
+    pc.addEventListener('connectionstatechange', () => {
+      const s = pc.connectionState;
+      clearTimeout(timer);
+      if (s === 'failed' && (going || ch)) end(ch ? '切れました' : '直接つながりませんでした');
+      if (s === 'disconnected' && ch) timer = setTimeout(() => end('切れました'), 15000);
+      if (on.state) on.state(s);
+    });
+    return {
+      async start() {
+        o = unpack(offer, true);
+        await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
+        await pc.setLocalDescription(await pc.createAnswer());
+        await gathered(pc);
+        const p = pack(pc.localDescription.sdp);
+        if (!p.count) throw new Error('インターネット側の住所がわかりませんでした。電波を確かめてください');
+        return 'A1.' + ufrag(offer) + '.' + p.text;
+      },
+      /** 親機が読み取ったあとに呼ぶ。 */
+      async go() { going = true; await addAll(pc, o.cands); },
+      call(path, body) {
+        return new Promise(r => {
+          if (!ch || ch.readyState !== 'open') return r(null);
+          const i = ++seq, t = setTimeout(() => { waits.delete(i); r(null); }, 12000);
+          waits.set(i, v => { clearTimeout(t); r(v); });
+          if (!sender(ch)({ i, p: path, m: body === undefined ? 'G' : 'P' }, body === undefined ? '' : JSON.stringify(body))) { waits.delete(i); clearTimeout(t); r(null); }
+        });
+      },
+      close: () => end('終了しました')
+    };
+  }
+
+  /** 親機側。bridge: request(id, mid, method, path, body) で本体に頼み、respond で返してもらう。 */
+  function host(bridge) {
+    const peers = new Map(), LIMIT = 10, WAIT = 10 * 60 * 1000;
+    let ver = '';
+    const list = () => bridge.peers(JSON.stringify([...peers].map(([id, p]) => ({ id, name: p.name, state: p.state }))));
+    const drop = id => { const p = peers.get(id); if (!p) return; peers.delete(id); clearTimeout(p.timer); try { p.pc.close(); } catch (e) { /* 閉じている */ } list(); };
+    setInterval(() => {
+      const now = Date.now();
+      peers.forEach((p, id) => {
+        if (p.state === 'open') { if (p.ch.readyState === 'open') p.ch.send(JSON.stringify({ v: ver })); }
+        else if (now - p.t > WAIT || p.state === 'joining' && now - p.j > 60000) drop(id);
+      });
+    }, 8000);
+    return {
+      /** 招待を1つ作り、相手に渡す文字を返す（使えるのは1人・1回だけ）。 */
+      async invite(id) {
+        peers.forEach((p, k) => { if (p.state === 'waiting') drop(k); }); // 前の招待は無効にする
+        if (peers.size >= LIMIT) throw new Error('つなげるのは' + LIMIT + '人までです');
+        const pc = new RTCPeerConnection({ iceServers: STUN }), ch = pc.createDataChannel('mj'), p = { pc, ch, name: '', state: 'making', t: Date.now(), busy: 0 };
+        peers.set(id, p);
+        try {
+          ch.addEventListener('open', () => { p.state = 'open'; ch.send(JSON.stringify({ v: ver })); list(); });
+          ch.addEventListener('close', () => drop(id));
+          const got = receiver((m, text) => {
+            if (typeof m.p !== 'string' || m.p.length > 200 || p.busy >= 8) return;
+            p.busy++;
+            bridge.request(id, m.i, m.m === 'P' ? 'POST' : 'GET', m.p, text);
+          });
+          ch.addEventListener('message', ev => {
+            let m;
+            try { m = JSON.parse(ev.data); } catch (e) { return; }
+            if (!m || typeof m !== 'object') return;
+            if (typeof m.hello === 'string') { p.name = m.hello.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 20); list(); } else if (Number.isInteger(m.i)) got(m);
+          });
+          pc.addEventListener('connectionstatechange', () => {
+            const s = pc.connectionState;
+            clearTimeout(p.timer);
+            if (s === 'failed') drop(id);
+            if (s === 'disconnected') p.timer = setTimeout(() => drop(id), 20000);
+          });
+          await pc.setLocalDescription(await pc.createOffer());
+          await gathered(pc);
+          const t = pack(pc.localDescription.sdp);
+          if (!t.count) throw new Error('インターネット側の住所がわかりませんでした。電波を確かめてください');
+          p.key = ufrag(t.text);
+          p.state = 'waiting';
+          list();
+          return 'O1.' + t.text;
+        } catch (e) { drop(id); throw e; }
+      },
+      async answer(text) {
+        const m = /^A1\.([A-Za-z0-9+/]{4,256})\.(.+)$/.exec(String(text).trim());
+        if (!m) throw new Error('相手の QR ではありません');
+        const hit = [...peers].find(([, p]) => p.state === 'waiting' && p.key === m[1]);
+        if (!hit) throw new Error('この招待は使えません。もう一度、招待からやり直してください');
+        const [id, p] = hit, a = unpack(m[2], false);
+        p.state = 'joining'; // 2回は使えない
+        p.j = Date.now();
+        list();
+        try {
+          await p.pc.setRemoteDescription({ type: 'answer', sdp: a.sdp });
+          await addAll(p.pc, a.cands);
+        } catch (e) { drop(id); throw new Error('読み取った内容が正しくありません'); }
+        return id;
+      },
+      respond(id, mid, status, text) {
+        const p = peers.get(id);
+        if (!p) return;
+        p.busy = Math.max(0, p.busy - 1);
+        sender(p.ch)({ i: mid, s: status }, text);
+      },
+      push(v) { ver = String(v); peers.forEach(p => { if (p.state === 'open' && p.ch.readyState === 'open') p.ch.send(JSON.stringify({ v: ver })); }); },
+      kick: drop,
+      closeAll() { [...peers.keys()].forEach(drop); }
+    };
+  }
+
+  // ───── QR（誤り訂正 L・型番 1〜10）
+  const QL = [null, [7, 1, 19, 0, 0], [10, 1, 34, 0, 0], [15, 1, 55, 0, 0], [20, 1, 80, 0, 0], [26, 1, 108, 0, 0], [18, 2, 68, 0, 0], [20, 2, 78, 0, 0], [24, 2, 97, 0, 0], [30, 2, 116, 0, 0], [18, 2, 68, 2, 69]];
+  const QA = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+  const EX = new Uint8Array(512), LG = new Uint8Array(256);
+  for (let i = 0, x = 1; i < 255; i++) { EX[i] = x; LG[x] = i; x <<= 1; if (x > 255) x ^= 0x11D; }
+  for (let i = 255; i < 512; i++) EX[i] = EX[i - 255];
+  const mul = (a, b) => a && b ? EX[LG[a] + LG[b]] : 0;
+  function qrMatrix(text) {
+    const data = new TextEncoder().encode(text);
+    let v = 1;
+    const cap = k => QL[k][1] * QL[k][2] + QL[k][3] * QL[k][4];
+    while (v <= 10 && data.length * 8 + 4 + (v < 10 ? 8 : 16) > cap(v) * 8) v++;
+    if (v > 10) throw new Error('QR に入りきりません');
+    const words = new Uint8Array(cap(v));
+    let n = 0;
+    const put = (val, len) => { for (let i = len - 1; i >= 0; i--, n++) if (val >> i & 1) words[n >> 3] |= 128 >> (n & 7); };
+    put(4, 4); put(data.length, v < 10 ? 8 : 16);
+    data.forEach(d => put(d, 8));
+    put(0, Math.min(4, words.length * 8 - n));
+    while (n & 7) put(0, 1);
+    for (let i = n >> 3, k = 0; i < words.length; i++, k++) words[i] = k % 2 ? 0x11 : 0xEC;
+    const [ec, b1, d1, b2, d2] = QL[v], gen = new Uint8Array(ec);
+    gen[ec - 1] = 1;
+    for (let i = 0, root = 1; i < ec; i++, root = mul(root, 2)) for (let j = 0; j < ec; j++) { gen[j] = mul(gen[j], root); if (j + 1 < ec) gen[j] ^= gen[j + 1]; }
+    const D = [], E = [];
+    for (let i = 0, at = 0; i < b1 + b2; i++) {
+      const len = i < b1 ? d1 : d2, blk = words.slice(at, at + len), r = new Uint8Array(ec);
+      at += len;
+      blk.forEach(w => { const f = w ^ r[0]; r.copyWithin(0, 1); r[ec - 1] = 0; for (let k = 0; k < ec; k++) r[k] ^= mul(gen[k], f); });
+      D.push(blk); E.push(r);
+    }
+    const all = [];
+    for (let k = 0; k < Math.max(d1, d2); k++) D.forEach(x => { if (k < x.length) all.push(x[k]); });
+    for (let k = 0; k < ec; k++) E.forEach(x => all.push(x[k]));
+    const N = 17 + 4 * v, dark = Array.from({ length: N }, () => new Uint8Array(N)), used = Array.from({ length: N }, () => new Uint8Array(N));
+    const set = (x, y, on) => { dark[y][x] = on ? 1 : 0; used[y][x] = 1; };
+    for (let i = 0; i < N; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [N - 4, 3], [3, N - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (x >= 0 && y >= 0 && x < N && y < N) set(x, y, d !== 2 && d !== 4);
+    }
+    const A = QA[v], L = A.length - 1;
+    A.forEach((ay, i) => A.forEach((ax, j) => {
+      if (i === 0 && j === 0 || i === 0 && j === L || i === L && j === 0) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }));
+    for (let i = 0; i < 9; i++) { used[8][i] = 1; used[i][8] = 1; }
+    for (let i = 0; i < 8; i++) { used[8][N - 1 - i] = 1; used[N - 1 - i][8] = 1; }
+    if (v >= 7) {
+      let r = v;
+      for (let i = 0; i < 12; i++) r = r << 1 ^ (r >> 11) * 0x1F25;
+      const bits = v << 12 | r;
+      for (let i = 0; i < 18; i++) { const on = bits >> i & 1; set(N - 11 + i % 3, Math.floor(i / 3), on); set(Math.floor(i / 3), N - 11 + i % 3, on); }
+    }
+    let k = 0;
+    for (let right = N - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let q = 0; q < N; q++) {
+        const y = (right + 1 & 2) === 0 ? N - 1 - q : q;
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          if (used[y][x]) continue;
+          if (k < all.length * 8) dark[y][x] = all[k >> 3] >> 7 - (k & 7) & 1;
+          k++;
+        }
+      }
+    }
+    // マスクは0番（(x+y)%2）。形式情報は、訂正 L（01）とマスク0
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!used[y][x] && (x + y) % 2 === 0) dark[y][x] ^= 1;
+    let r = 8;
+    for (let i = 0; i < 10; i++) r = r << 1 ^ (r >> 9) * 0x537;
+    const bits = (8 << 10 | r) ^ 0x5412;
+    for (let i = 0; i < 15; i++) {
+      const on = bits >> i & 1;
+      if (i < 6) dark[i][8] = on; else if (i < 8) dark[i + 1][8] = on; else if (i === 8) dark[8][7] = on; else dark[8][14 - i] = on;
+      if (i < 8) dark[8][N - 1 - i] = on; else dark[N - 15 + i][8] = on;
+    }
+    dark[N - 8][8] = 1;
+    return dark;
+  }
+  function drawQr(cv, text) {
+    const m = qrMatrix(text), N = m.length, s = 8;
+    cv.width = cv.height = (N + 8) * s;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+    c.fillStyle = '#000';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (m[y][x]) c.fillRect((x + 4) * s, (y + 4) * s, s, s);
+  }
+  return { guest, host, drawQr, pack, unpack, qrMatrix };
+})();
+</script>
+<script>
+'use strict';
+// ───────────── 基本
+// 端末同士を直接つなぐページ（pages/index.html）では true になる
+const DIRECT = !!window.MJ_DIRECT;
+const $ = s => document.querySelector(s), stage = $('#stage'), app = $('#app');
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) {
+    if (k === 'onclick') e.addEventListener('click', props[k]);
+    else if (k in e && k !== 'style') e[k] = props[k];
+    else e.setAttribute(k, props[k]);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c); // 文字は必ずテキストとして入る
+  return e;
+}
+const mem = {
+  get(k, d) { try { const v = localStorage.getItem('ms.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('ms.' + k, JSON.stringify(v)); } catch (e) { /* 保存できない設定でも使える */ } }
+};
+const KEY = DIRECT ? 'p2p' : new URLSearchParams(location.search).get('k') || mem.get('key', '');
+if (KEY && !DIRECT) mem.set('key', KEY);
+const view = { seat: mem.get('seat', 0), out: mem.get('out', false), fx: mem.get('fx', true) };
+const signed = v => v > 0 ? '+' + v : v < 0 ? '−' + -v : '±0';
+let toastTimer, link = null;
+function toast(s) {
+  const t = $('#toast');
+  t.textContent = s;
+  t.className = 'on';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 2600);
+}
+class ApiError extends Error { constructor(m, status) { super(m); this.status = status; } }
+async function api(path, body) {
+  let r, j = {};
+  if (DIRECT) {
+    const v = link ? await link.call(path, body) : null;
+    if (!v) throw new ApiError('親機から返事がありません', 0);
+    r = { ok: v.status < 400, status: v.status };
+    try { j = JSON.parse(v.text); } catch (e) { /* 空の返事 */ }
+  } else {
+    const c = new AbortController(), timer = setTimeout(() => c.abort(), 9000);
+    try {
+      r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-Key': KEY }, body: body ? JSON.stringify(body) : undefined, signal: c.signal, cache: 'no-store' });
+      j = await r.json();
+    } catch (e) {
+      if (!r) { offline(true); throw new ApiError('つながりません。親機のアプリと電波を確かめてください。', 0); }
+    } finally { clearTimeout(timer); }
+    offline(false);
+  }
+  if (!r.ok) throw new ApiError(j.error || '処理できませんでした', r.status);
+  return j;
+}
+function offline(on) { $('#off').style.display = on ? 'block' : 'none'; }
+
+// ───────────── 状態と知らせ
+let S = null, loading = null, again = false, busy = false, es = null, YAKU = null;
+const G = () => S && S.game;
+const tag = () => ({ gid: S.gid, size: G() ? G().size : 0, hand: G() ? G().log.length : 0 });
+function load() {
+  if (DIRECT && !link) return Promise.resolve();
+  if (loading) { again = true; return loading; }
+  return loading = (async () => {
+    try {
+      do { again = false; take(await api('state')); } while (again);
+    } catch (e) {
+      if (e.status === 401) locked(e.message);
+    } finally { loading = null; }
+  })();
+}
+function locked(m) {
+  if (es) es.close();
+  es = null;
+  stage.replaceChildren(el('div', { className: 'home' }, el('div', null, el('h1', { textContent: '麻雀点数管理' }), el('p', { textContent: m }))));
+}
+function take(n) {
+  if (S && n.ver < S.ver && n.gid === S.gid) return; // 古い返事は捨てる
+  const old = S;
+  S = n;
+  const g = G(), o = old && old.game;
+  // 「立直」「満貫」などの文字が消えるころに、点棒を動かす
+  wait = g && o && old.gid === n.gid && view.fx && (g.log.length > o.log.length || g.riichi.some((r, i) => r && !o.riichi[i])) ? 850 : 0;
+  if (!old || old.gid !== n.gid) {
+    const keep = sheets.length && sheets[0].keep;
+    if (old && !keep) sheets = [];
+    if (g) {
+      view.seat = Math.min(view.seat, g.n - 1);
+      if (mem.get('asked', 0) !== n.gid && !g.ended) sheets = [seatSheet()];
+    }
+    if (old && g && !o) effect('対局開始', g.rules.name, '#1f9a68');
+  } else if (g && o) {
+    g.riichi.forEach((r, i) => { if (r && !o.riichi[i] && g.log.length === o.log.length) effect('立直', g.names[i], '#e03524'); });
+    if (g.log.length === o.log.length + 1) logEffect(g.log[g.log.length - 1]);
+    if (o.ended && !g.ended) sheets = sheets.filter(s => !s.final);
+  }
+  if (g && g.ended && !sheets.some(s => s.final)) {
+    if (o && !o.ended && old.gid === n.gid) sheets = [];
+    render();
+    // 点棒が動き終わってから、結果を出す
+    const later = flyEnd - Date.now(), show = () => { if (G() && G().ended && S.gid === n.gid && !sheets.some(s => s.final)) { sheets = [finalSheet()]; render(); } };
+    if (later > 0) setTimeout(show, later); else show();
+    return;
+  }
+  render();
+}
+function logEffect(l) {
+  if (!l.hand) return;
+  const m = l.text.match(/\d+倍役満|役満|三倍満|倍満|跳満|満貫/), win = / (ツモ|ロン) /.exec(l.text);
+  if (win) effect(m ? m[0] : win[1], l.text.split(' ')[0] + (m ? ' ' + win[1] : ''), !m ? '#1f9a68' : m[0].includes('役満') ? '#a034d0' : '#d08418');
+  else effect(l.text.includes('流し満貫') ? '流し満貫' : l.text.includes('チョンボ') ? 'チョンボ' : '流局', '', '#2c8aa6');
+}
+let fxTimer;
+function effect(big, sub, color) {
+  if (!view.fx) return;
+  const f = $('#fx');
+  clearTimeout(fxTimer);
+  f.className = '';
+  void f.offsetWidth;
+  f.style.setProperty('--c', color);
+  f.className = 'on';
+  drawFx(f.querySelector('canvas'), big, color);
+  f.querySelector('span').textContent = sub;
+  fxTimer = setTimeout(() => f.className = '', 1300);
+}
+/** 演出の大きな文字。縁を先に描き、その上に文字を重ねる（線が内側に食い込まないように）。 */
+function drawFx(cv, big, color) {
+  const W = innerWidth, size = Math.min(W * .88 / Math.max(2.4, Array.from(big).length * 1.06), innerHeight * .24, 260), h = Math.ceil(size * 1.4);
+  cv.style.height = h + 'px';
+  cv.setAttribute('aria-label', big);
+  const [c] = fit(cv, W, h);
+  c.font = '900 ' + size + 'px ' + SERIF;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  const line = (col, w) => { c.strokeStyle = col; c.lineWidth = w; c.strokeText(big, W / 2, h * .53); };
+  line('#000', size * .17);
+  line(color, size * .115);
+  // 明朝体の細い横線が消えないよう、少し太らせる
+  line('#fff6dd', size * .012);
+  c.fillStyle = '#fff6dd';
+  c.fillText(big, W / 2, h * .53);
+}
+function connect() {
+  if (DIRECT) return;
+  if (es) es.close();
+  if (!KEY) return locked('QR コードを読み取って開いてください。');
+  es = new EventSource('/api/events?k=' + encodeURIComponent(KEY));
+  es.onmessage = e => { offline(false); if (!S || String(S.ver) !== e.data) load(); };
+  es.addEventListener('ping', () => { seen = Date.now(); });
+  es.onopen = () => { seen = Date.now(); };
+  es.onerror = () => { if (es && es.readyState === 2) { es = null; setTimeout(() => { if (!es) connect(); }, 3000); } };
+}
+let seen = Date.now();
+// 知らせが届かない環境でも使えるように、ときどき読み直す
+setInterval(() => {
+  if (document.hidden) return;
+  if (DIRECT) { if (link && Date.now() - seen > 12000) load(); return; }
+  if (!es || es.readyState !== 1 || Date.now() - seen > 25000) load();
+  if (Date.now() - seen > 40000) { seen = Date.now(); connect(); }
+}, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); load(); wake(); } });
+window.addEventListener('pageshow', e => { if (e.persisted) { connect(); load(); } });
+// 画面を消さない（使えるブラウザだけ）
+async function wake() { try { if (navigator.wakeLock && G() && !G().ended) await navigator.wakeLock.request('screen'); } catch (e) { /* 使えない */ } }
+document.addEventListener('click', wake, { once: true });
+
+/** 操作を送る。うまくいったら true。 */
+async function send(path, body) {
+  if (busy) return false;
+  busy = true;
+  try {
+    const r = await api(path, Object.assign(tag(), body));
+    take(r);
+    return true;
+  } catch (e) {
+    toast(e.message);
+    if (e.status === 409) await load();
+    return false;
+  } finally { busy = false; }
+}
+const ev = (type, o) => Object.assign({ type, seat: -1, loser: -1, wins: [], tenpai: 0, nagashi: 0, points: [], round: 0, kyoku: 0, honba: 0, sticks: 0, text: '' }, o);
+const act = e => send('event', { event: e });
+
+// ───────────── 絵（アプリと同じ描き方）
+const SERIF = getComputedStyle(document.documentElement).getPropertyValue('--serif'), SANS = getComputedStyle(document.documentElement).getPropertyValue('--sans');
+function grad(c, x0, y0, x1, y1, ...cs) {
+  const g = c.createLinearGradient(x0, y0, x1, y1);
+  cs.forEach((v, i) => g.addColorStop(cs.length > 1 ? i / (cs.length - 1) : 0, v));
+  return g;
+}
+function rr(c, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function text(c, s, x, y, size, color, o) {
+  o = o || {};
+  c.fillStyle = color;
+  c.textBaseline = 'middle';
+  c.textAlign = o.align || 'left';
+  const font = z => c.font = '700 ' + z + 'px ' + (o.serif ? SERIF : SANS);
+  font(size);
+  let w = c.measureText(s).width;
+  if (o.max != null && w > o.max) {
+    if (o.max / w < .65) {
+      size *= .65;
+      font(size);
+      const a = Array.from(s);
+      while (a.length && c.measureText(a.join('') + '…').width > o.max) a.pop();
+      s = a.length ? a.join('') + '…' : '';
+    } else { size *= o.max / w; font(size); }
+    w = c.measureText(s).width;
+  }
+  c.fillText(s, x, y + size * .04);
+  return w;
+}
+function lacquer(c, x, y, w, h, r, hot, accent) {
+  c.fillStyle = 'rgba(0,0,0,.4)';
+  rr(c, x + 1, y + 3, w, h, r); c.fill();
+  c.fillStyle = grad(c, x, y, x + w, y + h, '#f9e7b4', '#9a7430', '#e9c878', '#6e5120', '#f1d897');
+  rr(c, x, y, w, h, r); c.fill();
+  c.save();
+  rr(c, x + 2, y + 2, w - 4, h - 4, r - 2); c.clip();
+  c.fillStyle = grad(c, 0, y, 0, y + h, hot ? '#4a1410' : '#222b28', hot ? '#260908' : '#0b100e');
+  c.fillRect(x, y, w, h);
+  c.fillStyle = grad(c, 0, y, 0, y + h * .45, 'rgba(255,255,255,.17)', 'rgba(255,255,255,.02)');
+  c.beginPath();
+  c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h * .22);
+  c.quadraticCurveTo(x + w / 2, y + h * .5, x, y + h * .42);
+  c.fill();
+  if (accent) { c.fillStyle = '#e0bc6c'; c.fillRect(x, y, 6, h); }
+  c.restore();
+  c.strokeStyle = 'rgba(224,188,108,.33)';
+  c.lineWidth = 1;
+  rr(c, x + 5, y + 5, w - 10, h - 10, r - 3); c.stroke();
+}
+const SEG = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
+function led(c, s, x, y, w, h, color) {
+  const n = Math.max(5, s.length);
+  let dh = h, dw = dh * .56, gap = dh * .13, total = n * dw + (n - 1) * gap + dh * .09;
+  if (total > w) { const k = w / total; dh *= k; dw *= k; gap *= k; total *= k; }
+  if (dh <= 0) return;
+  const x0 = x + (w - total) / 2, y0 = y + (h - dh) / 2;
+  for (let i = 0; i < n; i++) {
+    const ch = s[i - (n - s.length)] || ' ', on = ch >= '0' && ch <= '9' ? SEG[+ch] : ch === '-' ? 0x40 : 0;
+    digit(c, x0 + i * (dw + gap), y0, dw, dh, on, color);
+  }
+}
+function digit(c, ox, oy, w, h, on, color) {
+  const t = h * .125, m = h / 2, g = t * .14, e = t * .42;
+  const P = (x, y) => [ox + x + (h - y) * .09, oy + y];
+  const poly = a => { c.beginPath(); a.forEach((p, i) => { const q = P(p[0], p[1]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); c.fill(); };
+  const H = (l, top, r) => [[l - e, top + t / 2], [l, top], [r, top], [r + e, top + t / 2], [r, top + t], [l, top + t]];
+  const V = (l, top, b) => [[l + t / 2, top - e], [l + t, top], [l + t, b], [l + t / 2, b + e], [l, b], [l, top]];
+  const a = [H(t + g, 0, w - t - g), V(w - t, t + g, m - g - t / 4), V(w - t, m + g + t / 4, h - t - g), H(t + g, h - t, w - t - g),
+    V(0, m + g + t / 4, h - t - g), V(0, t + g, m - g - t / 4), H(t + g, m - t / 2, w - t - g)];
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 7; i++) {
+    const lit = on >> i & 1;
+    if (lit !== pass) continue;
+    c.globalAlpha = lit ? 1 : .08;
+    c.shadowColor = color;
+    c.shadowBlur = lit ? h * .16 * (window.devicePixelRatio || 1) : 0;
+    c.fillStyle = color;
+    poly(a[i]);
+  }
+  c.globalAlpha = 1;
+  c.shadowBlur = 0;
+}
+function stick(c, x, y, w, h, on) {
+  const r = h / 2;
+  if (!on) {
+    c.fillStyle = 'rgba(0,0,0,.4)';
+    rr(c, x, y, w, h, r); c.fill();
+    c.strokeStyle = 'rgba(224,188,108,.31)';
+    c.lineWidth = 1;
+    c.setLineDash([5, 4]);
+    rr(c, x, y, w, h, r); c.stroke();
+    c.setLineDash([]);
+    return;
+  }
+  c.shadowColor = '#ff6a4d';
+  c.shadowBlur = 12;
+  c.fillStyle = grad(c, 0, y, 0, y + h, '#fff', '#f6e9cc', '#c9b78e');
+  rr(c, x, y, w, h, r); c.fill();
+  c.shadowBlur = 0;
+  c.fillStyle = '#d0261c';
+  c.beginPath(); c.arc(x + w / 2, y + h / 2, h * .27, 0, 7); c.fill();
+}
+function stick100(c, x, y, w, h) {
+  c.fillStyle = grad(c, 0, y, 0, y + h, '#fff', '#f6e9cc', '#c9b78e');
+  rr(c, x, y, w, h, h / 2); c.fill();
+  c.fillStyle = '#26221a';
+  for (let k = -2; k <= 1; k++) for (let j = 0; j < 2; j++) { c.beginPath(); c.arc(x + w / 2 + (k + .5) * h * .5, y + h / 2 + (j - .5) * h * .42, h * .13, 0, 7); c.fill(); }
+}
+function tile(c, x, y, w, h, face, color, sub) {
+  const t = h * .1, r = w * .12;
+  c.fillStyle = 'rgba(0,0,0,.45)';
+  rr(c, x + t * .4, y + t * .6, w, h, r); c.fill();
+  c.fillStyle = grad(c, 0, y + h - t * 2, 0, y + h, '#2c9c63', '#0d5433');
+  rr(c, x, y + t, w, h - t, r); c.fill();
+  c.fillStyle = grad(c, 0, y, 0, y + h, '#f1e9d6', '#cfc3a6');
+  rr(c, x, y + t * .4, w, h - t * .95, r); c.fill();
+  c.fillStyle = grad(c, x, y, x + w, y + h, '#fffef8', '#f2ead5');
+  rr(c, x, y, w, h - t, r); c.fill();
+  const fh = h - t;
+  text(c, face, x + w / 2, y + fh * (sub ? .37 : .51), fh * (sub ? .48 : .64), color, { align: 'center', serif: true });
+  if (sub) text(c, sub, x + w / 2, y + fh * .79, fh * .21, '#3a352a', { align: 'center', serif: true });
+}
+function wind(c, x, y, r, s, dealer) {
+  const g = c.createRadialGradient(x - r * .3, y - r * .4, 0, x - r * .3, y - r * .4, r * 1.7);
+  g.addColorStop(0, dealer ? '#f2705a' : '#40554d');
+  g.addColorStop(1, dealer ? '#8e1d12' : '#121a17');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  c.strokeStyle = dealer ? '#ffe1a6' : '#c7a45a';
+  c.lineWidth = Math.max(1.5, r * .09);
+  c.beginPath(); c.arc(x, y, r * .95, 0, 7); c.stroke();
+  text(c, s, x, y, r * 1.2, dealer ? '#fff4dc' : '#ebd8a6', { align: 'center', serif: true });
+}
+function die(cv, v) {
+  const [c, w] = fit(cv);
+  c.fillStyle = grad(c, 0, 0, w, w, '#fff', '#ddd2bc');
+  rr(c, 2, 2, w - 6, w - 6, w * .17); c.fill();
+  const m = (w - 4) / 2, a = w * .24, d = w * .09, dot = (x, y, r) => { c.beginPath(); c.arc(m + x, m + y, r, 0, 7); c.fill(); };
+  c.fillStyle = v === 1 ? '#d0261c' : '#1b1b1b';
+  if (v === 1) dot(0, 0, d * 1.8);
+  if (v === 3 || v === 5) dot(0, 0, d);
+  if (v >= 2) { dot(-a, -a, d); dot(a, a, d); }
+  if (v >= 4) { dot(a, -a, d); dot(-a, a, d); }
+  if (v === 6) { dot(-a, 0, d); dot(a, 0, d); }
+}
+/** 画面の細かさに合わせて描けるようにする。 */
+function fit(cv, w, h) {
+  w = w || cv.clientWidth || 100;
+  h = h || cv.clientHeight || 100;
+  const k = Math.min(3, window.devicePixelRatio || 1);
+  cv.width = Math.round(w * k);
+  cv.height = Math.round(h * k);
+  const c = cv.getContext('2d');
+  c.scale(k, k);
+  return [c, w, h];
+}
+function drawCard(cv, g, i, turn, vw, vh, shown) {
+  const [c] = fit(cv, vw, vh);
+  c.translate(vw / 2, vh / 2);
+  c.rotate(-Math.PI / 2 * turn);
+  const w = turn % 2 ? vh : vw, h = turn % 2 ? vw : vh;
+  c.translate(-w / 2, -h / 2);
+  const m = 2, pad = Math.min(h * .1, w * .06, 14) + m, wide = w > h * 1.9, cap = Math.max(22, Math.min(w, h) * .12);
+  const top = g.ranks.indexOf(1), rank = g.ranks[i], second = g.ranks.indexOf(2);
+  const diff = rank === 1 ? g.points[i] - g.points[second] : g.points[i] - g.points[top];
+  lacquer(c, m, m, w - m * 2, h - m * 3, 13, g.riichi[i], rank === 1);
+  const bottom = Math.max(Math.min(h * (wide ? .16 : .15), cap * 1.5), 14), sy = h - pad - bottom - m;
+  const size = Math.min(h * .17, w * (wide ? .06 : .13), cap), br = Math.min(h * (wide ? .17 : .125), w * .13, cap * 1.1);
+  const cy = pad + br, x = pad + br * 2 + 7, rk = rank + '位', rc = rank === 1 ? '#e0bc6c' : '#b3ac98', sub = '#b3ac98';
+  wind(c, pad + br, cy, br, g.winds[i], g.winds[i] === '東');
+  const sg = signed(diff), long = (rank === 1 ? '2位と ' : 'トップと ') + sg;
+  // 収まる書き方を選ぶ（数字が途中で切れないように）
+  const gap = (z, max) => { c.font = '700 ' + z + 'px ' + SANS; return [long, '差 ' + sg].find(t => c.measureText(t).width * .75 <= max) || sg; };
+  let sw, sx, nx, ny, nw, nh, hit;
+  if (wide) {
+    const split = w * .4, y2 = (cy + br + sy) / 2;
+    text(c, g.names[i], x, cy, size, '#f4ebd8', { max: split - x });
+    const rw = text(c, rk, pad + 3, y2, size * 1.05, rc, { max: split - pad });
+    const room = split - pad - rw - 10;
+    text(c, gap(size * .78, room), pad + rw + 10, y2, size * .78, sub, { max: room });
+    [nx, ny, nw, nh] = [split + 8, pad + 1, w - pad - 4 - split - 8, sy - h * .07 - pad - 1];
+    sw = Math.min(w - pad * 2, bottom * 15);
+    sx = w / 2 - sw / 2;
+  } else {
+    const slim = w < 150;
+    const rw = slim ? 0 : text(c, rk, w - pad, cy, size * .92, rc, { align: 'right', max: w * .3 });
+    text(c, g.names[i], x, cy, size, '#f4ebd8', { max: w - pad - rw - 8 - x });
+    [nx, ny, nw, nh] = [pad + 2, pad + br * 2 + h * .025, w - pad * 2 - 4, sy - h * .05 - pad - br * 2 - h * .025];
+    sw = Math.min(w * (w < 240 ? .46 : .52), bottom * 9);
+    sx = pad;
+    const z = Math.min(size * .72, bottom * .75), room = w - pad * 2 - sw - 4;
+    text(c, slim ? rk : gap(z, room), w - pad, sy + bottom * .5, z, slim ? rc : sub, { align: 'right', max: room });
+  }
+  const v = shown == null ? g.points[i] : shown;
+  led(c, String(v), nx, ny, nw, nh, v < 0 ? '#ff5a48' : g.riichi[i] ? '#ffe0a0' : '#ffc857');
+  const sh = bottom * .74, st = sy + bottom * .13;
+  stick(c, sx, st, sw, sh, g.riichi[i]);
+  if (!g.riichi[i]) text(c, 'リーチ', sx + sw / 2, st + sh / 2, sh * .78, '#e6c983', { align: 'center' });
+  const ds = cards[i] && cards[i].delta;
+  if (ds) {
+    c.fillStyle = ds > 0 ? 'rgba(13,74,44,.9)' : 'rgba(82,21,16,.9)';
+    rr(c, nx, ny, nw, nh, 10); c.fill();
+    text(c, signed(ds), nx + nw / 2, ny + nh / 2, Math.min(nh * .7, nw * .2), ds > 0 ? '#a8f5c2' : '#ffb0a5', { align: 'center' });
+  }
+  cv.hit = { w, h, turn, right: sx + sw + 10 };
+}
+/** 押した所がリーチの溝なら true。 */
+function onStick(cv, e) {
+  const r = cv.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, H = cv.hit;
+  const [x, y] = [[dx, dy], [-dy, dx], [-dx, -dy], [dy, -dx]][H.turn];
+  return y + H.h / 2 > H.h * .66 && x + H.w / 2 < H.right;
+}
+function drawCenter(cv, g, w, h) {
+  const [c] = fit(cv, w, h), m = 2, wd = '東南西北'[g.round % 4], ky = g.kyoku + 1 + '局', col = g.round % 2 ? '#1b2f66' : '#b4281c';
+  lacquer(c, m, m, w - m * 2, h - m * 3, 13, false, false);
+  const small = (x, cy, mw, sh, size, honba, n) => {
+    const sw = Math.min(sh * 6.2, mw * .5);
+    if (honba) stick100(c, x, cy - sh / 2, sw, sh); else stick(c, x, cy - sh / 2, sw, sh, true);
+    text(c, '×' + n, x + sw + 6, cy, size, n ? '#ffc857' : '#b3ac98', { max: mw - sw - 6 });
+  };
+  if (w > h * 3.2) {
+    const pad = Math.min(h * .16, 10) + m, th = h - pad * 2 - m, tw = th * .76;
+    tile(c, pad + 4, pad, tw, th, wd, col);
+    let x = pad + tw + 14;
+    const size = Math.min(h * .42, w * .075);
+    x += text(c, ky, x, h / 2, size, '#f4ebd8', { max: w * .3 }) + 14;
+    const u = (w - pad - x) / 2, sh = Math.min(h * .2, 14);
+    small(x, h / 2, u, sh, size * .8, true, g.honba);
+    small(x + u, h / 2, u, sh, size * .8, false, g.sticks);
+  } else if (w > h * 1.25) {
+    const pad = Math.min(h * .1, 14) + m, th = Math.min(h - pad * 2 - m, w * .55), tw = th * .76, y0 = (h - m - th) / 2;
+    tile(c, pad, y0, tw, th, wd, col, ky);
+    const x = pad + tw + 12, sh = Math.min(h * .12, 16), size = Math.min(h * .2, 30, (w - x) * .25);
+    small(x, h * .35, w - pad - x, sh, size, true, g.honba);
+    small(x, h * .65, w - pad - x, sh, size, false, g.sticks);
+  } else {
+    const tw = Math.min(w * .66, h * .4), th = tw * 1.32, y0 = Math.max(10, h * .46 - th * .66), sh = Math.min(16, h * .04 + 3, w * .07), gap = Math.max(sh * 2, (h - y0 - th) / 3);
+    tile(c, w / 2 - tw / 2, y0, tw, th, wd, col, ky);
+    const x = w * .16, size = Math.min(26, w * .13);
+    small(x, y0 + th + gap, w * .76, sh, size, true, g.honba);
+    small(x, Math.min(h - sh - 6, y0 + th + gap * 2), w * .76, sh, size, false, g.sticks);
+  }
+}
+
+// ───────────── 対局の画面（広さに合わせて並べる）
+let cards = [], center = null, bar = null, shownGid = null, placed = [];
+function buildGame(g) {
+  stage.replaceChildren();
+  cards = [];
+  for (let i = 0; i < g.n; i++) {
+    const cv = el('canvas'), b = el('button', { className: 'card', type: 'button', onclick: e => e.detail && onStick(cv, e) ? riichi(i) : open(playerSheet(i)) }, cv);
+    cards.push({ b, cv, shown: g.points[i], target: g.points[i] });
+    stage.append(b);
+  }
+  const cv = el('canvas');
+  center = { cv, b: el('button', { className: 'card', type: 'button', onclick: () => open(historySheet()) }, cv) };
+  bar = el('div', { className: 'bar' }, button('あがり', 'gold', () => open(agariSheet(-1))), button('流局', '', () => open(drawSheet())),
+    button('戻す', '', async () => { if (await send('undo')) toast('1つ戻しました（メニューの「やり直す」で元に戻せます）'); }), button('メニュー', '', () => open(menuSheet())));
+  stage.append(center.b, bar);
+  shownGid = S.gid;
+  sticks0 = g.sticks;
+  flyEnd = 0;
+}
+function place(node, x, y, w, h) {
+  Object.assign(node.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.max(0, Math.round(w)) + 'px', height: Math.max(0, Math.round(h)) + 'px' });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function layout() {
+  const g = G();
+  if (!g || !cards.length) return;
+  const W = stage.clientWidth, H = stage.clientHeight, gap = 5, n = g.n, r = {}, side = W / H > 1.25;
+  let w = W, h = H;
+  if (side) {
+    const bw = clamp(W * .13, 76, 150);
+    w = W - bw - gap;
+    bar.style.flexDirection = 'column';
+    place(bar, w + gap - 2, gap, bw - 2, H - gap * 2);
+  } else {
+    const bh = clamp(H * .085, 46, 80);
+    h = H - bh - gap;
+    bar.style.flexDirection = 'row';
+    place(bar, gap, h, W - gap * 2, bh);
+  }
+  const L = gap, T = gap, R = w - gap, B = h - gap, cw = R - L, ch = B - T;
+  if (view.out || side) {
+    // 卓の形
+    const a = clamp(ch * (cw > ch ? .28 : .23), 62, 240), s = clamp(cw * (view.out ? .28 : .3), 84, 420);
+    r[0] = [L, B - a, cw, a];
+    r[2] = [L, T, cw, a];
+    r[1] = [R - s, T + a + gap, s, ch - a * 2 - gap * 2];
+    r[3] = [L, T + a + gap, s, ch - a * 2 - gap * 2];
+    const cx = n === 4 ? L + s + gap : L;
+    r.c = [cx, T + a + gap, R - s - gap - cx, ch - a * 2 - gap * 2];
+  } else if (n === 4) {
+    // 全員こちら向き: 上に場、向かい、左右、手前
+    const c = clamp(ch * .11, 44, 84), a = (ch - c - gap * 3) / 3, hw = (cw - gap) / 2;
+    r.c = [L, T, cw, c];
+    r[2] = [L, T + c + gap, cw, a];
+    r[3] = [L, T + c + gap * 2 + a, hw, a];
+    r[1] = [L + hw + gap, T + c + gap * 2 + a, hw, a];
+    r[0] = [L, T + c + gap * 3 + a * 2, cw, a];
+  } else {
+    const a = (ch - gap * 2) / 3, hw = (cw - gap) / 2;
+    r[2] = [L, T, cw, a];
+    r.c = [L, T + a + gap, hw, a];
+    r[1] = [L + hw + gap, T + a + gap, hw, a];
+    r[0] = [L, T + a * 2 + gap * 2, cw, a];
+  }
+  placed = [];
+  for (let i = 0; i < n; i++) {
+    const pos = (i - view.seat + n) % n, q = r[pos];
+    place(cards[i].b, ...q);
+    placed[i] = [view.out ? pos : 0, Math.round(q[2]), Math.round(q[3])];
+  }
+  place(center.b, ...r.c);
+  placed.c = [Math.round(r.c[2]), Math.round(r.c[3])];
+  paint();
+}
+function paint(i) {
+  const g = G();
+  if (!g || !placed.length) return;
+  for (let k = 0; k < g.n; k++) {
+    if (i != null && i !== k) continue;
+    const [t, w, h] = placed[k];
+    drawCard(cards[k].cv, g, k, t, w, h, cards[k].shown);
+    cards[k].b.setAttribute('aria-label', `${g.winds[k]}家 ${g.names[k]} ${g.points[k]}点 ${g.ranks[k]}位${g.riichi[k] ? ' リーチ中' : ''}`);
+  }
+  if (i == null) {
+    drawCenter(center.cv, g, ...placed.c);
+    center.b.setAttribute('aria-label', g.place + ' 供託' + g.sticks + '本 履歴を見る');
+  }
+}
+/** だれからだれへ動いたか（人数と同じ番号は、場の真ん中）。合計が合わない変化では空。 */
+function flows(old, s0, now, s1) {
+  const d = now.map((v, i) => v - old[i]), out = [];
+  d.push((s1 - s0) * 1000);
+  if (d.reduce((a, v) => a + v, 0)) return out;
+  for (let f = 0; f < d.length; f++) for (let t = 0; t < d.length && d[f] < 0; t++) {
+    if (d[t] <= 0) continue;
+    const v = Math.min(-d[f], d[t]);
+    out.push([f, t, v]);
+    d[f] += v;
+    d[t] -= v;
+  }
+  return out;
+}
+const FLY = 720, STEP = 60, calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+let flyId = 0, flyEnd = 0, wait = 0, sticks0 = 0;
+/** 点棒を飛ばす。 */
+function fly(moves, delay) {
+  const cv = $('#fly'), id = ++flyId, t0 = performance.now() + delay, total = FLY + STEP * 5 + 350;
+  flyEnd = Date.now() + delay + total + 700;
+  cv.style.display = 'block';
+  const [c, W, H] = fit(cv, innerWidth, innerHeight), unit = Math.min(W, H), len = Math.max(30, unit * .11), th = len * .16;
+  const ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+  const step = now => {
+    if (id !== flyId) return;
+    const T = now - t0, g = G();
+    c.clearRect(0, 0, W, H);
+    if (T > total || !g || !cards.length) { cv.style.display = 'none'; return; }
+    if (T > 0) for (const [f, t, v] of moves) {
+      const A = (f === g.n ? center : cards[f]).b.getBoundingClientRect(), B = (t === g.n ? center : cards[t]).b.getBoundingClientRect();
+      const ax = A.left + A.width / 2, ay = A.top + A.height / 2, dx = B.left + B.width / 2 - ax, dy = B.top + B.height / 2 - ay, n = v <= 1000 ? 1 : v < 4000 ? 3 : 5;
+      for (let k = n - 1; k >= 0; k--) {
+        const p = (T - k * STEP) / FLY;
+        if (p <= 0 || p >= 1) continue;
+        const e = ease(p), hump = 4 * e * (1 - e), bend = (.16 + (k % 2 ? -1 : 1) * .035 * k) * hump, z = 1 + .45 * hump;
+        c.save();
+        c.translate(ax + dx * e - dy * bend, ay + dy * e + dx * bend);
+        c.rotate(Math.atan2(dy, dx) + Math.PI * 2 * e * (k % 2 ? -1 : 1));
+        c.scale(z, z);
+        stick(c, -len / 2, -th / 2, len, th, true);
+        c.restore();
+      }
+      const p = Math.min(1, T / FLY), e = ease(p), bend = .16 * 4 * e * (1 - e), x = ax + dx * e - dy * bend, y = ay + dy * e + dx * bend - len * .55;
+      const size = Math.max(14, unit * .045);
+      c.globalAlpha = Math.min(1, p * 5) * (T <= FLY ? 1 : Math.max(0, 1 - (T - FLY) / 250));
+      c.font = '700 ' + size + 'px ' + SANS;
+      const w = c.measureText(v).width + size * 1.1;
+      c.fillStyle = '#1a1208';
+      c.strokeStyle = '#e0bc6c';
+      c.lineWidth = 1.5;
+      rr(c, x - w / 2, y - size * .75, w, size * 1.5, size); c.fill(); c.stroke();
+      text(c, String(v), x, y, size, '#ffe7ae', { align: 'center' });
+      c.globalAlpha = 1;
+      const q = (T - FLY * .85) / 500;
+      if (q > 0 && q < 1) {
+        c.globalAlpha = .9 * (1 - q);
+        c.strokeStyle = '#ffe7ae';
+        c.lineWidth = 5 * (1 - q) + .5;
+        rr(c, B.left - 5 * q, B.top - 5 * q, B.width + 10 * q, B.height + 10 * q, 16); c.stroke();
+        c.globalAlpha = 1;
+      }
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function animate(g) {
+  const moves = view.fx && !calm ? flows(cards.map(c => c.target), sticks0, g.points, g.sticks) : [], lag = moves.length ? wait : 0;
+  sticks0 = g.sticks;
+  if (moves.length) fly(moves, lag);
+  cards.forEach((c, i) => {
+    if (c.target === g.points[i]) return;
+    const from = c.shown, d = g.points[i] - c.target, to = c.target = g.points[i], t0 = performance.now() + lag + (moves.length && d > 0 ? FLY : 0), id = c.anim = {};
+    c.delta = 0;
+    const step = t => {
+      if (c.anim !== id || cards[i] !== c) return;
+      if (t < t0) return requestAnimationFrame(step);
+      c.delta = Math.abs(d) === 1000 && g.riichi[i] ? 0 : d;
+      const f = Math.min(1, (t - t0) / 1250), k = Math.min(1, f / .6);
+      c.shown = k >= 1 ? to : from + Math.round((to - from) * (1 - (1 - k) * (1 - k)) / 100) * 100;
+      if (f >= 1) c.delta = 0;
+      paint(i);
+      if (f < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+async function riichi(i) {
+  const g = G();
+  if (!await act(ev(g.riichi[i] ? 'unriichi' : 'riichi', { seat: i }))) return;
+  if (G() && G().n === 4 && G().riichi.every(Boolean)) open(confirmSheet('四家立直', '4人全員がリーチしました。途中流局にしますか？', '途中流局にする', async () => { if (await act(ev('abort', { text: '四家立直' }))) closeAll(); }));
+}
+
+// ───────────── 最初の画面
+function buildHome() {
+  shownGid = null;
+  cards = [];
+  placed = [];
+  const cv = el('canvas');
+  stage.replaceChildren(el('div', { className: 'home' }, el('div', null, cv, el('h1', { textContent: '麻雀点数管理' }),
+    el('div', { className: 'two' }, button('4人で打つ', 'gold', () => open(setupSheet(4))), button('3人で打つ', 'gold', () => open(setupSheet(3)))),
+    el('div', { className: 'two' }, button('成績', '', () => open(totalsSheet())), button('早見表', '', () => open(tableSheet())), button('表示', '', () => open(viewSheet()))),
+    el('p', { className: 'note', textContent: '親機のアプリとつながっています。ここでの操作は全員の画面に反映されます。' }))));
+  const [c, w, h] = fit(cv), th = Math.min(h * .86, w / 2.75), tw = th * .74;
+  [0, 2, 1].forEach(i => {
+    c.save();
+    const x = w / 2 + (i - 1) * tw * .94;
+    c.translate(x, h * .04 + th * 1.3);
+    c.rotate((i - 1) * .227);
+    c.translate(-x, -h * .04 - th * 1.3);
+    tile(c, x - tw / 2, h * .04 + (i === 1 ? 0 : th * .05), tw, th * .95, '東中發'[i], ['#1b2f66', '#b4281c', '#12693f'][i]);
+    c.restore();
+  });
+}
+
+// ───────────── 重ねる画面
+let sheets = [], host = null, shownSheet = null;
+function open(s) { sheets.push(s); render(); }
+function close() { sheets.pop(); render(); }
+function closeAll() { sheets = []; render(); }
+function refresh() { renderSheet(); }
+function button(t, kind, f) { return el('button', { className: 'btn ' + (kind || ''), type: 'button', textContent: t, onclick: f }); }
+function render() {
+  if (!S) return;
+  const g = G();
+  if (!g) buildHome();
+  else {
+    if (shownGid !== S.gid || cards.length !== g.n) buildGame(g);
+    layout();
+    animate(g);
+  }
+  renderSheet();
+}
+function renderSheet() {
+  const s = sheets[sheets.length - 1];
+  if (!s) {
+    if (host) host.remove();
+    host = shownSheet = null;
+    return;
+  }
+  if (shownSheet !== s || !host) {
+    if (host) host.remove();
+    const title = el('h2'), body = el('div', { className: 'body' }), foot = el('div', { className: 'foot' });
+    const x = el('button', { className: 'x', type: 'button', textContent: '✕', 'aria-label': '閉じる', onclick: back });
+    host = el('div', { className: 'sheet' }, el('div', { className: 'panel', role: 'dialog' }, el('div', { className: 'head' }, title, x), el('div', { className: 'rule' }), body, foot));
+    Object.assign(host, { _t: title, _b: body, _f: foot });
+    shownSheet = s;
+    s._built = false;
+    app.append(host);
+    host.style.padding = getComputedStyle(app).padding;
+  } else if (s.still && s._built) return; // 入力中は作り直さない
+  s._built = true;
+  const y = s.top ? 0 : host._b.scrollTop;
+  s.top = false;
+  host._t.textContent = s.title();
+  const b = document.createDocumentFragment(), f = document.createDocumentFragment();
+  s.build(b, f);
+  host._b.replaceChildren(b);
+  host._f.replaceChildren(f);
+  host._b.scrollTop = y;
+}
+function back() {
+  const s = sheets[sheets.length - 1];
+  if (s && s.back && s.back()) return;
+  close();
+}
+// 端末の「戻る」で、重ねた画面を閉じる
+history.pushState(1, '');
+addEventListener('popstate', () => {
+  if (sheets.length) { history.pushState(1, ''); back(); } else history.back();
+});
+const H3 = s => el('h3', { textContent: s }), note = s => el('div', { className: 'note', textContent: s });
+function row(t, v, f) { return el(f ? 'button' : 'div', Object.assign({ className: 'row' + (f ? ' tap' : '') }, f ? { type: 'button', onclick: f } : null), el('b', { textContent: t }), v ? el('span', { textContent: v }) : null); }
+function chip(t, on, f) { return el('button', { className: 'chip' + (on ? ' on' : ''), type: 'button', textContent: t, 'aria-pressed': !!on, onclick: f }); }
+function chips(list, sel, f) { return el('div', { className: 'chips' }, list.map((t, i) => chip(t, Array.isArray(sel) ? sel.includes(i) : sel === i, () => { f(i); refresh(); }))); }
+function people(g, pick, on, f) { return el('div', { className: 'chips' }, g.names.map((_, i) => pick(i) ? chip(who(g, i), on(i), () => { f(i); refresh(); }) : null)); }
+const who = (g, i) => g.winds[i] + ' ' + g.names[i];
+function changes(g, after) {
+  const d = el('div', { className: 'box chg' });
+  g.names.forEach((_, i) => {
+    const v = after[i] - g.points[i];
+    d.append(el('div', { textContent: who(g, i) }), el('div', { className: v > 0 ? 'up' : 'dn', textContent: v ? signed(v) : '' }), el('div', { className: 'led', textContent: after[i] }));
+  });
+  return d;
+}
+function simple(title, build, extra) { return Object.assign({ title: () => title, build }, extra); }
+function confirmSheet(t, m, ok, f) {
+  return simple(t, (b, k) => {
+    b.append(el('p', { textContent: m, style: 'padding:12px 0;white-space:pre-line' }));
+    k.append(button('やめる', '', close), button(ok, 'red', () => { close(); f(); }));
+  }, { keep: true });
+}
+function padSheet(t, v, unit, minus, f) {
+  let s = String(v), fresh = true;
+  const key = k => {
+    if (k === 'C') s = '0';
+    else if (k === '⌫') s = s.replace('-', '').length <= 1 ? '0' : s.slice(0, -1);
+    else if (k === '±') s = s === '0' ? s : s[0] === '-' ? s.slice(1) : '-' + s;
+    else {
+      if (fresh) s = '0';
+      let n = s === '0' ? k : s + k;
+      if (/^0+$/.test(n)) n = '0';
+      if (n.replace('-', '').length <= 6) s = n;
+    }
+    fresh = false;
+    refresh();
+  };
+  return simple(t, (b, k) => {
+    b.append(el('div', { className: 'big', textContent: s + unit }), el('div', { className: 'pad' },
+      ['7', '8', '9', '⌫', '4', '5', '6', 'C', '1', '2', '3', minus ? '±' : '', '0', '00', '000', ''].map(x => x ? button(x, '', () => key(x)) : el('span'))));
+    k.append(button('やめる', '', close), button('決定', 'gold', () => { sheets.pop(); f(parseInt(s, 10) || 0); render(); }));
+  }, { keep: true });
+}
+function textSheet(t, v, suggest, f) {
+  const done = x => {
+    x = x.trim();
+    if (!x) return toast('文字を入れてください');
+    sheets.pop();
+    f(x);
+    render();
+  };
+  return simple(t, (b, k) => {
+    const i = el('input', { type: 'text', value: v, maxLength: 16, autocomplete: 'off', enterkeyhint: 'done' });
+    i.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) done(i.value); });
+    i.addEventListener('focus', () => i.select());
+    b.append(el('div', { style: 'padding-top:8px' }, i), el('div', { className: 'chips' }, suggest.map(n => chip(n, false, () => done(n)))));
+    k.append(button('やめる', '', close), button('決定', 'gold', () => done(i.value)));
+  }, { still: true, keep: true });
+}
+
+// ───────────── 席と表示
+function seatSheet() {
+  return simple('あなたの席は？', (b) => {
+    const g = G();
+    b.append(note('選んだ席が、この端末では手前になります。あとからメニューの「表示」で変えられます。'),
+      ...g.names.map((n, i) => row(who(g, i), 'この席', () => seat(i, false))), row('卓の真ん中に置く', '点数をそれぞれの人に向ける', () => seat(view.seat, true)));
+  }, { back() { mem.set('asked', S.gid); return false; } });
+}
+function seat(i, out) {
+  view.seat = i;
+  view.out = out;
+  mem.set('seat', i);
+  mem.set('out', out);
+  mem.set('asked', S.gid);
+  closeAll();
+}
+function viewSheet() {
+  return simple('表示（この端末だけ）', b => {
+    const g = G();
+    if (g) b.append(H3('手前の席'), people(g, () => true, i => i === view.seat, i => { view.seat = i; mem.set('seat', i); layout(); }));
+    b.append(H3('点数の向き'), chips(['全員こちら向き', 'それぞれに向ける'], view.out ? 1 : 0, k => { view.out = !!k; mem.set('out', view.out); layout(); }),
+      H3('演出（リーチ・あがり・点数の移動）'), chips(['オン', 'オフ'], view.fx ? 0 : 1, k => { view.fx = !k; mem.set('fx', view.fx); }),
+      H3('使い方'), note('・ホーム画面に追加すると、全画面で使えます（iPhone: 共有 →「ホーム画面に追加」）。\n・画面が消えるときは、端末の設定で自動ロックの時間を長くしてください。\n・点数の板の「リーチ」を押すとリーチ、ほかの所を押すとその人の画面が出ます。'));
+  }, { keep: true });
+}
+
+// ───────────── あがり
+const HAN = ['1翻', '2翻', '3翻', '4翻', '満貫', '跳満', '倍満', '三倍満', '役満', '2倍役満', '3倍役満'], FU = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
+const validFu = (h, f, t) => h >= 5 || (f === 20 ? t && h >= 2 : f === 25 ? h >= (t ? 3 : 2) : f === 110 && h === 1 ? !t : true);
+const newPick = () => ({ names: [], open: false, dora: 0, aka: 0, ura: 0, nuki: 0 });
+function agariSheet(w0) {
+  const st = { win: [], tsumo: null, loser: -1, in: [0, 1, 2, 3].map(() => ({ han: 0, fu: 30, ykm: 0, ron: 0, dealer: 0, child: 0, pao: -1, direct: false, pick: newPick(), picked: false })), pv: null, sig: '', seq: 0, hand: G().log.length };
+  if (w0 >= 0) st.win = [w0];
+  const g = G, own = w => g().winds[w] === '東';
+  const ready = w => { const x = st.in[w]; return x.direct ? (st.tsumo ? x.child + (own(w) ? 0 : x.dealer) > 0 : x.ron > 0) : x.han > 0 || x.ykm > 0; };
+  const problem = () => {
+    if (st.tsumo == null || !st.win.length || !st.tsumo && st.loser < 0) return 'あがり方と人を選んでください';
+    for (const w of st.win) if (!ready(w)) return g().names[w] + ' の翻・符か点数を選んでください';
+    return null;
+  };
+  const event = () => ev('agari', {
+    loser: st.tsumo ? -1 : st.loser,
+    wins: st.win.map(w => {
+      const x = st.in[w], o = { w, han: 0, fu: 0, ykm: 0, dr: 0, dd: 0, dc: 0, pao: x.pao === w ? -1 : x.pao, yaku: pickLabels(x.pick) };
+      if (x.direct) { if (st.tsumo) { o.dd = x.dealer; o.dc = x.child; } else o.dr = x.ron; } else if (x.ykm) o.ykm = x.ykm;
+      else { o.han = x.han; o.fu = x.fu; }
+      return o;
+    })
+  });
+  const take = x => {
+    x.ykm = pickYakuman(x.pick);
+    x.han = pickHan(x.pick);
+    if (!x.ykm && !x.direct) x.pao = -1;
+    const has = n => x.pick.names.includes(n);
+    x.fu = has('七対子') ? 25 : has('平和') ? (st.tsumo ? 20 : 30) : x.fu === 20 || x.fu === 25 ? 30 : x.fu;
+  };
+  const look = () => { // 増減を計算してもらう
+    const e = event(), sig = JSON.stringify([e, tag()]);
+    if (sig === st.sig) return;
+    st.sig = sig;
+    st.pv = null;
+    const seq = ++st.seq;
+    api('preview', { event: e }).then(p => { if (seq === st.seq) { st.pv = p; if (shownSheet === sheet) refresh(); } }, e => { if (seq === st.seq) { st.sig = ''; st.pv = { problem: e.message }; if (shownSheet === sheet) refresh(); } });
+  };
+  function points(b, w, k) {
+    const x = st.in[w], r = g().rules, o = own(w);
+    b.append(H3(who(g(), w) + (o ? '（親）' : '（子）') + ' の点数'));
+    if (!x.direct) {
+      const sel = x.ykm ? 7 + Math.min(3, x.ykm) : !x.han ? -1 : x.han <= 5 ? x.han - 1 : x.han <= 7 ? 5 : x.han <= 10 ? 6 : x.han >= 13 && r.kazoe ? 8 : 7;
+      b.append(chips(HAN, sel, i => {
+        x.ykm = i >= 8 ? i - 7 : 0;
+        x.han = i >= 8 ? 0 : i < 5 ? i + 1 : [6, 8, 11][i - 5];
+        if (!x.ykm) x.pao = -1;
+      }));
+      if (x.han && x.han <= 4) {
+        if (!validFu(x.han, x.fu, st.tsumo)) x.fu = 30;
+        const fs = FU.filter(f => validFu(x.han, f, st.tsumo));
+        b.append(chips(fs.map(f => f + '符'), fs.indexOf(x.fu), i => { x.fu = fs[i]; }));
+      }
+    } else if (!st.tsumo) {
+      const q = o ? [1500, 2000, 2900, 3900, 5800, 7700, 11600, 12000, 18000, 24000, 36000, 48000] : [1000, 1300, 2000, 2600, 3900, 5200, 7700, 8000, 12000, 16000, 24000, 32000];
+      b.append(chips(q.map(String), q.indexOf(x.ron), i => { x.ron = q[i]; }), row('点数（本場は別）', x.ron + '点', () => open(padSheet('点数', x.ron, '点', false, v => { x.ron = v; }))));
+    } else {
+      if (!o) b.append(row('親が払う点', x.dealer + '点', () => open(padSheet('親が払う点', x.dealer, '点', false, v => { x.dealer = v; }))));
+      const t = o ? '1人が払う点' : '子1人が払う点';
+      b.append(row(t, x.child + '点', () => open(padSheet(t, x.child, '点', false, v => { x.child = v; }))), note('本場の分は自動で足します。'));
+    }
+    if (st.pv && st.pv.labels && ready(w)) b.append(el('div', { className: 'big', textContent: st.pv.labels[k] || '' }));
+    const yk = pickLabels(x.pick).join('・');
+    b.append(row('役を選ぶ（任意）', yk || '記録に残す', () => open(yakuSheet(w, st, () => take(x)))));
+    if (yk && !x.direct && ready(w) && (pickHan(x.pick) !== x.han || pickYakuman(x.pick) !== x.ykm)) b.append(note('選んだ役の翻数と、上の翻数が違います。'));
+    b.append(el('div', { className: 'chips' }, chip(x.direct ? '翻・符で入れる' : '点数を直接入れる', false, () => { x.direct = !x.direct; refresh(); })));
+    if (x.ykm || x.direct) b.append(H3('責任払い（パオ）'), el('div', { className: 'chips' }, chip('なし', x.pao < 0, () => { x.pao = -1; refresh(); }), people(g(), i => i !== w, i => x.pao === i, i => { x.pao = i; })));
+  }
+  const sheet = {
+    title: () => 'あがり  ' + (G() ? g().place : ''),
+    build(b, f) {
+      if (!G()) return;
+      if (st.hand !== g().log.length) { b.append(note('ほかの人が先に局を進めました。この画面を閉じて、もう一度確かめてください。')); f.append(button('閉じる', 'gold', closeAll)); return; }
+      const multi = st.tsumo === false && g().rules.ronMode > 0;
+      b.append(H3('あがり方'), chips(['ロン', 'ツモ'], st.tsumo == null ? -1 : st.tsumo ? 1 : 0, k => {
+        st.tsumo = k === 1;
+        if (st.tsumo) { st.loser = -1; st.win = st.win.slice(0, 1); }
+        st.in.forEach(x => { if (x.picked) { pickFit(x.pick, st.tsumo); take(x); } });
+      }), H3(multi ? 'あがった人（2人以上も選べます）' : 'あがった人'), people(g(), () => true, i => st.win.includes(i), i => {
+        st.win = multi ? (st.win.includes(i) ? st.win.filter(v => v !== i) : st.win.concat(i).sort()) : [i];
+        if (st.loser === i) st.loser = -1;
+      }));
+      if (st.tsumo === false) b.append(H3('放銃した人'), people(g(), i => !st.win.includes(i), i => st.loser === i, i => { st.loser = i; }));
+      const p = problem();
+      if (!p) look();
+      if (st.tsumo != null) st.win.forEach((w, k) => points(b, w, k));
+      b.append(H3('確認'));
+      const ok = !p && st.pv && !st.pv.problem;
+      if (p) b.append(note(p));
+      else if (!st.pv) b.append(note('計算しています…'));
+      else if (st.pv.problem) b.append(note(st.pv.problem));
+      else {
+        b.append(changes(g(), st.pv.points));
+        if (g().honba || g().sticks) b.append(note(`本場 ${g().honba}・供託 ${g().sticks} 本を含みます。`));
+        b.append(note(st.pv.ended ? `この局で終わります（${st.pv.endReason}）。` : `次は ${st.pv.place} です。`));
+      }
+      f.append(button('やめる', '', close), button('この内容で確定', 'gold' + (ok ? '' : ' off'), async () => {
+        if (!ok) return toast(p || (st.pv && st.pv.problem) || '計算しています');
+        if (await act(event())) closeForms();
+      }));
+    }
+  };
+  return sheet;
+}
+/** 登録できたら入力の画面を閉じる（終局の画面は残す）。 */
+function closeForms() { sheets = sheets.filter(s => s.final); render(); }
+
+// ───────────── 役
+const yakuOf = n => YAKU.yaku.find(y => y.name === n);
+const pickYakuman = p => YAKU ? p.names.reduce((n, x) => n + yakuOf(x).yakuman, 0) : 0;
+function pickHan(p) {
+  if (!YAKU || pickYakuman(p)) return 0;
+  const n = p.names.reduce((s, x) => s + (p.open ? yakuOf(x).open : yakuOf(x).closed), 0);
+  return n ? n + p.dora + p.aka + p.ura + p.nuki : 0;
+}
+function pickLabels(p) {
+  if (!YAKU) return [];
+  const top = pickYakuman(p) > 0, l = YAKU.yaku.filter(y => p.names.includes(y.name) && (!top || y.yakuman)).map(y => y.name);
+  if (!top) [['ドラ', p.dora], ['赤ドラ', p.aka], ['裏ドラ', p.ura], ['北ドラ', p.nuki]].forEach(([n, v]) => { if (v) l.push(n + v); });
+  return l;
+}
+const isRiichi = p => p.names.includes('立直') || p.names.includes('ダブル立直');
+function pickClean(p) { if (!isRiichi(p)) { p.ura = 0; p.names = p.names.filter(n => n !== '一発'); } }
+function pickToggle(p, n) {
+  if (p.names.includes(n)) p.names = p.names.filter(x => x !== n);
+  else {
+    YAKU.exclusive.forEach(e => { if (e.includes(n)) p.names = p.names.filter(x => !e.includes(x)); });
+    p.names.push(n);
+  }
+  pickClean(p);
+}
+const yakuFits = (y, open, tsumo) => !(open && !y.open) && (!y.when || (y.when === 1) === tsumo);
+function pickFit(p, tsumo) { if (YAKU) p.names = p.names.filter(n => yakuFits(yakuOf(n), p.open, tsumo)); pickClean(p); }
+function yakuSheet(w, st, done) {
+  let p = null;
+  const x = st.in[w], s = {
+    title: () => '役  ' + (G() ? who(G(), w) : ''),
+    build(b, f) {
+      const g = G();
+      if (!g) return;
+      if (!YAKU) {
+        b.append(note('読み込んでいます…'));
+        api('yaku').then(y => { YAKU = y; if (shownSheet === s) refresh(); }, e => toast(e.message));
+        return;
+      }
+      const ri = g.riichi[w], tsumo = !!st.tsumo;
+      if (!p) {
+        p = JSON.parse(JSON.stringify(x.pick));
+        if (!x.picked && ri) pickToggle(p, '立直');
+        if (!x.picked && tsumo) pickToggle(p, '門前清自摸和');
+      }
+      if (!ri) b.append(chips(['門前', '鳴いた'], p.open ? 1 : 0, k => { p.open = !!k; pickFit(p, tsumo); }));
+      const count = (t, k) => {
+        const c = chip(t + ' ' + p[k], p[k] > 0, () => { p[k] = Math.min(20, p[k] + 1); refresh(); });
+        return el('span', { style: 'display:inline-flex;gap:2px' }, c, p[k] ? chip('−', false, () => { p[k]--; refresh(); }) : null);
+      };
+      b.append(H3('ドラ（押すと増える）'), el('div', { className: 'chips' }, count('ドラ', 'dora'), count('赤ドラ', 'aka'), isRiichi(p) ? count('裏ドラ', 'ura') : null, g.n === 3 ? count('北ドラ', 'nuki') : null));
+      for (const h of ['1翻', '2翻', '3翻', '6翻', '役満']) {
+        const l = YAKU.yaku.filter(y => (y.yakuman ? '役満' : y.name === 'ダブル立直' ? '1翻' : y.closed + '翻') === h && yakuFits(y, p.open, tsumo) && (y.name !== '一発' || isRiichi(p)));
+        if (l.length) b.append(H3(p.open && (h === '3翻' || h === '6翻') ? h + '（鳴くと1つ下がる）' : h), el('div', { className: 'chips' }, l.map(y => chip(y.name, p.names.includes(y.name), () => { pickToggle(p, y.name); refresh(); }))));
+      }
+      const ym = pickYakuman(p), han = pickHan(p), total = ym ? (ym > 1 ? ym + '倍' : '') + '役満' : han ? han + '翻' : '';
+      f.append(button('消す', '', () => { x.pick = newPick(); x.picked = false; close(); }), button(total ? total + 'で決定' : '役なし', 'gold' + (total ? '' : ' off'), () => {
+        if (!total) return toast('役を1つ以上選んでください（ドラだけではあがれません）');
+        x.pick = p;
+        x.picked = true;
+        done();
+        close();
+      }));
+    }
+  };
+  return s;
+}
+
+// ───────────── 流局
+function drawSheet() {
+  const hand = G().log.length, st = { t: 0, n: 0, show: false, pv: null, sig: '', seq: 0 };
+  const s = {
+    title: () => '流局  ' + (G() ? G().place : ''),
+    build(b, f) {
+      const g = G();
+      if (!g) return;
+      if (hand !== g.log.length) { b.append(note('ほかの人が先に局を進めました。この画面を閉じて、もう一度確かめてください。')); f.append(button('閉じる', 'gold', closeAll)); return; }
+      const ten = g.riichi.reduce((v, r, i) => r ? v | 1 << i : v, st.t), e = ev('draw', { tenpai: ten, nagashi: st.n }), sig = JSON.stringify([e, tag()]);
+      if (sig !== st.sig) {
+        st.sig = sig;
+        st.pv = null;
+        const q = ++st.seq;
+        api('preview', { event: e }).then(p => { if (q === st.seq) { st.pv = p; if (shownSheet === s) refresh(); } }, () => { if (q === st.seq) st.sig = ''; });
+      }
+      b.append(H3('テンパイの人（リーチした人は自動で入ります）'), people(g, () => true, i => ten >> i & 1, i => { if (g.riichi[i]) toast('リーチした人はテンパイです'); else st.t ^= 1 << i; }));
+      if (g.rules.nagashi) b.append(st.show ? el('div', null, H3('流し満貫の人'), people(g, () => true, i => st.n >> i & 1, i => { st.n ^= 1 << i; })) : el('div', { className: 'chips' }, chip('流し満貫がある', false, () => { st.show = true; refresh(); })));
+      b.append(H3('確認'));
+      if (!st.pv) b.append(note('計算しています…'));
+      else if (st.pv.problem) b.append(note(st.pv.problem));
+      else b.append(changes(g, st.pv.points), note(st.pv.ended ? `この局で終わります（${st.pv.endReason}）。` : `次は ${st.pv.place} です。`));
+      b.append(H3('途中流局'), el('div', { className: 'chips' }, (g.n === 4 ? ['九種九牌', '四風連打', '四槓散了', '四家立直', '三家和'] : ['九種九牌', '四槓散了', 'そのほか']).map(t => chip(t, false, () => open(confirmSheet('途中流局', t + ' で途中流局にします。\n親は続けて、本場が1つ増えます。', '途中流局にする', async () => { if (await act(ev('abort', { text: t }))) closeForms(); }))))));
+      const ok = st.pv && !st.pv.problem;
+      f.append(button('やめる', '', close), button('流局で確定', 'gold' + (ok ? '' : ' off'), async () => { if (ok && await act(e)) closeForms(); }));
+    }
+  };
+  return s;
+}
+
+// ───────────── 1人の画面
+function playerSheet(i) {
+  let cb = null, sig = '';
+  const s = {
+    title: () => G() ? `${who(G(), i)}  ${G().points[i]}点` : '',
+    build(b) {
+      const g = G();
+      if (!g) return;
+      const k = JSON.stringify(tag());
+      if (k !== sig) { sig = k; api('comeback?seat=' + i).then(r => { cb = r; if (shownSheet === s) refresh(); }, () => { sig = ''; }); }
+      b.append(el('div', { className: 'two', style: 'padding-top:8px' }, button('この人のあがり', 'gold', () => { sheets.pop(); open(agariSheet(i)); }), button(g.riichi[i] ? 'リーチを取り消す' : 'リーチ', '', () => { close(); riichi(i); })));
+      b.append(H3('点差'));
+      const d = el('div', { className: 'box chg' });
+      g.names.forEach((_, j) => {
+        if (j === i) return;
+        const v = g.points[i] - g.points[j];
+        d.append(el('div', { textContent: who(g, j) }), el('div', { className: 'led', textContent: g.points[j] }), el('div', { className: v >= 0 ? 'up' : 'dn', textContent: signed(v) }));
+      });
+      b.append(d);
+      (cb ? cb.goals : []).forEach(x => b.append(H3(x.rank + '位になるには'), el('div', { className: 'box' }, x.lines.map(l => el('div', { style: 'display:flex;gap:10px;justify-content:space-between' }, el('span', { className: 'sub', textContent: l[0] }), el('b', { className: l[1] ? 'led' : 'sub', textContent: l[1] || '届きません' }))))));
+      b.append(H3('そのほか'), row('名前を変える', '', () => open(textSheet('名前', g.names[i], [], v => send('rename', { seat: i, name: v })))),
+        row('この人を手前にする（この端末）', '', () => seat(i, view.out)),
+        row('チョンボ', '', () => open(confirmSheet('チョンボ', g.names[i] + ' のチョンボ: ' + (g.rules.chomboMode === 1 ? `終局の精算で ${g.rules.chomboPt} ポイント引きます。` : '満貫分をほかの人に払います。') + '\nこの局のリーチ棒は戻して、同じ局をやり直します。', 'チョンボにする', async () => { if (await act(ev('chombo', { seat: i }))) closeForms(); }))));
+    }
+  };
+  return s;
+}
+
+// ───────────── メニュー
+function menuSheet() {
+  return simple('メニュー', b => {
+    const g = G();
+    if (!g) return;
+    if (g.canRedo) b.append(row('やり直す（戻した操作）', '', async () => { if (await send('redo')) closeForms(); }));
+    b.append(row('履歴とグラフ', '', () => open(historySheet())), row('サイコロ', '', () => open(diceSheet())), row('点数早見表', '', () => open(tableSheet())));
+    if (g.rules.chipPt > 0) b.append(row('チップ', '', () => open(chipSheet())));
+    b.append(row('点数・場を手直しする', '', () => open(adjustSheet())), row('今のルール', g.rules.name, () => open(simple(g.rules.name, x => x.append(el('div', { className: 'box', textContent: ruleText(g.rules) }), note('対局中のルールは変えられません。'))))),
+      row('これまでの成績', '', () => open(totalsSheet())), row('表示（この端末だけ）', '', () => open(viewSheet())),
+      row('ここで終局にする', '', () => open(confirmSheet('終局', '今の点数で精算します。', '終局にする', () => act(ev('end'))))),
+      row('この対局をやめる（記録しない）', '', () => open(confirmSheet('対局をやめる', 'この対局の記録を消して、最初の画面に戻ります。\n全員の画面が戻り、元に戻せません。', '記録せずにやめる', () => send('discard')))));
+  });
+}
+function adjustSheet() {
+  const g0 = G(), p = g0.points.slice(), o = { round: g0.round, kyoku: g0.kyoku, honba: g0.honba, sticks: g0.sticks };
+  return simple('手直し', (b, f) => {
+    const g = G();
+    if (!g) return;
+    if (g.size !== g0.size) { b.append(note('ほかの人が先に操作しました。この画面を閉じて、もう一度開いてください。')); f.append(button('閉じる', 'gold', close)); return; }
+    b.append(H3('点数'));
+    g.names.forEach((n, i) => b.append(row(who(g, i), String(p[i]), () => open(padSheet(n, p[i], '点', true, v => { p[i] = v; })))));
+    b.append(H3('場'), chips(['東場', '南場', '西場', '北場'], o.round, k => { o.round = k; }), chips(g.names.map((_, i) => i + 1 + '局'), o.kyoku, k => { o.kyoku = k; }),
+      row('本場', String(o.honba), () => open(padSheet('本場', o.honba, '本場', false, v => { o.honba = v; }))), row('供託', o.sticks + '本', () => open(padSheet('供託', o.sticks, '本', false, v => { o.sticks = v; }))));
+    const total = p.reduce((a, v) => a + v, 0) + o.sticks * 1000, want = g.rules.startPoints * g.n, off = total !== want;
+    b.append(el('b', { className: off ? 'dn' : 'up', textContent: `合計 ${total}` + (off ? `（${want} と合いません: ${signed(total - want)}）` : ' ✓') }));
+    f.append(button('やめる', '', close), button(off ? '合わないまま確定' : '確定', off ? 'red' : 'gold', async () => { if (await act(ev('adjust', Object.assign({ points: p }, o)))) closeForms(); }));
+  });
+}
+function chipSheet() {
+  const d = G().names.map(() => 0);
+  return simple('チップ', (b, f) => {
+    const g = G();
+    if (!g) return;
+    b.append(H3('ツモのとき: 押した人が、ほかの全員から1枚ずつもらう'), people(g, () => true, () => false, i => d.forEach((_, j) => { d[j] += j === i ? g.n - 1 : -1; })), H3('1枚ずつ動かす'));
+    g.names.forEach((_, i) => b.append(el('div', { className: 'row' }, el('b', { textContent: who(g, i) }), chip('−', false, () => { d[i]--; refresh(); }), el('span', { textContent: `${signed(d[i])}\n計 ${g.chips[i] + d[i]}` }), chip('＋', false, () => { d[i]++; refresh(); }))));
+    const sum = d.reduce((a, v) => a + v, 0);
+    if (sum) b.append(note(`合計が 0 になっていません（${signed(sum)}）。`));
+    f.append(button('やめる', '', close), button('確定', 'gold' + (sum ? ' off' : ''), async () => { if (!sum && await act(ev('chip', { points: d }))) closeForms(); }));
+  });
+}
+function diceSheet() {
+  let x = 1, y = 1, rolled = false;
+  const s = simple('サイコロ', (b, f) => {
+    const a = el('canvas'), c = el('canvas');
+    b.append(el('div', { className: 'dice', style: 'padding:16px 0' }, a, c), el('div', { className: 'big', textContent: rolled ? `合計 ${x + y} → ${['自分（親）', '右（下家）', '向かい（対面）', '左（上家）'][(x + y - 1) % 4]}` : '「振る」を押してください' }));
+    requestAnimationFrame(() => { if (a.isConnected) { die(a, x); die(c, y); } });
+    const roll = n => {
+      if (shownSheet !== s) return;
+      x = 1 + Math.floor(Math.random() * 6);
+      y = 1 + Math.floor(Math.random() * 6);
+      rolled = true;
+      refresh();
+      if (n) setTimeout(roll, 80, n - 1);
+    };
+    f.append(button('振る', 'gold', () => roll(7)));
+  }, { keep: true });
+  return s;
+}
+function tableSheet() {
+  let d = 0, t = 0, r = null, sig = '';
+  const s = simple('点数早見表', b => {
+    const k = `table?dealer=${d}&tsumo=${t}`;
+    if (sig !== k) { sig = k; api(k).then(v => { if (sig === k) { r = v; if (shownSheet === s) refresh(); } }, e => toast(e.message)); }
+    b.append(chips(['子', '親'], d, v => { d = v; }), chips(['ロン', 'ツモ'], t, v => { t = v; }));
+    if (!r) return;
+    const tb = el('table', null, el('tr', null, ['', '1翻', '2翻', '3翻', '4翻'].map(v => el('th', { textContent: v }))), r.rows.map(x => el('tr', null, x.map(v => el('td', { textContent: v })))));
+    b.append(tb, H3('満貫以上'), ...r.big.map(x => row(x[0], x[1])));
+  }, { keep: true });
+  return s;
+}
+
+// ───────────── 履歴・結果
+const SEATC = ['#f0a63a', '#56b4e9', '#5bd08a', '#e27bb1'];
+function chart(g) {
+  const cv = el('canvas', { style: 'width:100%;height:170px;display:block', role: 'img', 'aria-label': '点数の推移のグラフ' });
+  requestAnimationFrame(() => {
+    if (!cv.isConnected) return;
+    const [c, w, h] = fit(cv), st = g.rules.startPoints, pts = [g.names.map(() => st)].concat(g.log.map(l => l.after)), all = pts.flat();
+    const lo = Math.min(0, ...all), hi = Math.max(st * 2, ...all), L = 40, T = 10, B = h - 10, R = w - 10, Y = v => B - (B - T) * (v - lo) / (hi - lo), X = k => L + (R - L) * k / Math.max(1, pts.length - 1);
+    c.fillStyle = '#0b1210';
+    rr(c, 0, 0, w, h, 12); c.fill();
+    const step = hi - lo > 120000 ? 50000 : hi - lo > 60000 ? 20000 : 10000;
+    for (let v = Math.floor(lo / step) * step; v <= hi; v += step) {
+      if (v < lo) continue;
+      c.fillStyle = v ? 'rgba(255,255,255,.13)' : 'rgba(255,138,120,.4)';
+      c.fillRect(L, Y(v), R - L, 1);
+      text(c, v / 1000 + 'k', L - 5, Y(v), 10, '#b3ac98', { align: 'right' });
+    }
+    g.names.forEach((_, i) => {
+      c.strokeStyle = c.fillStyle = SEATC[i];
+      c.lineWidth = 2;
+      c.lineJoin = 'round';
+      c.beginPath();
+      pts.forEach((p, k) => c.lineTo(X(k), Y(p[i])));
+      c.stroke();
+      c.beginPath(); c.arc(X(pts.length - 1), Y(pts[pts.length - 1][i]), 4, 0, 7); c.fill();
+    });
+  });
+  return [cv, el('div', { className: 'chips' }, g.names.map((n, i) => el('b', { style: `color:${SEATC[i]};font-size:13px`, textContent: '● ' + n })))];
+}
+function logList(g) {
+  if (!g.log.length) return [H3('局ごとの記録'), note('まだ記録がありません。')];
+  return [H3('局ごとの記録')].concat(g.log.map(l => {
+    const d = el('div', { className: 'item' }, el('div', { className: 'pl', textContent: l.place + (l.s0 ? `  供託${l.s0}本` : '') }), el('div', { textContent: l.text }));
+    l.yaku.forEach(y => d.append(el('div', { style: 'color:#9fd8f0', textContent: y })));
+    const ri = l.hand && !l.text.startsWith('流局（') ? g.names.filter((_, i) => l.riichi[i]) : [];
+    if (ri.length) d.append(el('div', { style: 'color:#f09a8c', textContent: 'リーチ: ' + ri.join('、') }));
+    const st = l.won ? `供託 ${l.won}本（${l.won * 1000}点）→ ${g.names[l.winner]}` : l.hand && l.s1 ? `供託 ${l.s1}本が残る` : '';
+    if (st) d.append(el('div', { className: 'led', textContent: st }));
+    d.append(el('div', { className: 'cols' }, g.names.map((n, i) => el('div', { className: l.delta[i] > 0 ? 'up' : l.delta[i] < 0 ? 'dn' : 'sub' }, n, el('br'), signed(l.delta[i]), el('br'), String(l.after[i])))));
+    return d;
+  }));
+}
+function statList(g) {
+  return [H3('この対局の内容')].concat(g.stats.map((x, i) => el('div', { style: 'font-size:14px' }, el('b', { style: 'color:' + SEATC[i], textContent: g.names[i] }),
+    el('div', { textContent: `あがり ${x.wins}（ツモ ${x.tsumo}）・放銃 ${x.dealIns}・リーチ ${x.riichi}` + (x.wins ? `・平均 ${Math.trunc(x.winPoints / x.wins)}点` : '') + (x.dealIns ? `・平均放銃 ${Math.trunc(x.dealInPoints / x.dealIns)}点` : '') }))));
+}
+function ranking(g) {
+  return g.results.slice().sort((a, b) => a.rank - b.rank || a.seat - b.seat).map(r => el('div', { className: 'rank' + (r.rank === 1 ? ' top' : '') }, el('i', { className: 'medal r' + r.rank, textContent: r.rank, style: 'font-style:normal' }),
+    el('div', null, el('b', { textContent: g.names[r.seat] }), el('small', { textContent: r.points + '点' + (r.chip ? '・チップ ' + signed(r.chip / 10) : '') + (r.penalty ? '・賞罰 ' + signed(r.penalty / 10) : '') })), el('strong', { className: r.total >= 0 ? 'up' : 'dn', textContent: r.text })));
+}
+function historySheet() { return simple('履歴', b => { const g = G(); if (g) b.append(...chart(g), ...logList(g), ...statList(g)); }); }
+function finalSheet() {
+  return {
+    final: true,
+    title: () => '終局  ' + (G() ? G().endReason : ''),
+    back() { toast('「記録して終わる」か「1つ戻す」を選んでください'); return true; },
+    build(b, f) {
+      const g = G();
+      if (!g || !g.results) return;
+      b.append(...ranking(g), ...chart(g), ...statList(g), ...logList(g), row('終局を取り消して1つ戻す', '', () => send('undo')));
+      f.append(button('記録して終わる', '', async () => { if (await send('finish')) { sheets = [totalsSheet()]; render(); } }), button('記録してもう1局', 'gold', async () => {
+        const n = g.n;
+        if (await send('finish')) { sheets = [setupSheet(n)]; render(); }
+      }));
+    }
+  };
+}
+
+// ───────────── 成績
+function records(then) {
+  let data = null;
+  return { get: s => { if (!data) api('records').then(r => { data = r; if (shownSheet === s) refresh(); }, e => toast(e.message)); return data; } };
+}
+const dt = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+function totalsSheet() {
+  let scope = 0, n = S.setup.players;
+  const src = records(), s = simple('成績', b => {
+    const d = src.get(s);
+    if (!d) return b.append(note('読み込んでいます…'));
+    // 古い親機は shows を返さない（すべて見せる）
+    const all = d.shows == null || d.shows === 2;
+    if (all) b.append(chips(['今回の集まり', 'すべて'], scope, k => { scope = k; }));
+    b.append(chips(['4人', '3人'], n === 4 ? 0 : 1, k => { n = k ? 3 : 4; }));
+    if (!all) b.append(note(d.shows === 1 ? '今回の集まりの対局を表示しています。' : '共有を始めてからの対局を表示しています。'));
+    const list = d.records.filter(r => r.n === n && (!all || scope || r.now));
+    if (!list.length) return b.append(note('まだ記録がありません。対局が終わって「記録する」を押すと、ここに並びます。'));
+    b.append(row('対局の一覧', list.length + '回  ›', () => open(listSheet(list, n, all && scope))));
+    const m = new Map();
+    list.forEach(r => r.results.forEach(x => {
+      const name = r.names[x.seat], st = r.stats[x.seat];
+      if (!m.has(name)) m.set(name, { name, pt: 0, games: 0, rs: 0, ranks: [0, 0, 0, 0], best: -Infinity, hands: 0, wins: 0, deal: 0, ri: 0 });
+      const v = m.get(name);
+      v.pt += x.total; v.games++; v.rs += x.rank; v.ranks[x.rank - 1]++; v.best = Math.max(v.best, x.points);
+      v.hands += r.hands; v.wins += st.wins; v.deal += st.dealIns; v.ri += st.riichi;
+    }));
+    b.append(H3(`合計ポイント（${list.length}回）`));
+    const pct = (a, o) => Math.round(100 * a / o) + '%', pt = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v) / 10;
+    [...m.values()].sort((x, y) => y.pt - x.pt).forEach(v => b.append(el('div', { className: 'rank' }, el('div', null, el('b', { textContent: v.name }), el('small', { textContent: `${v.games}回・平均 ${(v.rs / v.games).toFixed(2)}位（${v.ranks.slice(0, n).join('-')}）・最高 ${v.best}点` }), v.hands ? el('small', { textContent: `あがり ${pct(v.wins, v.hands)}・放銃 ${pct(v.deal, v.hands)}・リーチ ${pct(v.ri, v.hands)}` }) : null), el('strong', { className: v.pt >= 0 ? 'up' : 'dn', textContent: pt(v.pt) }))));
+  }, { keep: true });
+  return s;
+}
+function listSheet(list, n, scope) {
+  return simple(`対局の一覧（${n}人・${scope ? 'すべて' : '今回'}）`, b => b.append(...list.slice().reverse().map(r => {
+    const w = r.results.find(x => x.rank === 1);
+    return row(dt(r.t), `1位 ${r.names[w.seat]} ${w.text}`, () => open(recordSheet(r.t)));
+  })), { keep: true });
+}
+function recordSheet(t) {
+  let g = null;
+  const s = simple(dt(t), b => {
+    if (!g) { b.append(note('読み込んでいます…')); if (!s.asked) { s.asked = true; api('record?t=' + t).then(r => { g = r; if (shownSheet === s) refresh(); }, e => toast(e.message)); } return; }
+    b.append(...ranking(g), ...chart(g), ...statList(g), ...logList(g));
+  }, { keep: true });
+  return s;
+}
+
+// ───────────── 準備とルール
+const LEN = ['東風', '半荘', '一荘'], LENV = [1, 2, 4], REN = ['連荘なし', 'あがり連荘', 'テンパイ連荘'], TOBI = ['なし', '0点未満', '0点以下'], RON = ['頭ハネ', 'ダブロンまで', 'トリロンまで'],
+  SAN = ['ツモ損あり', '北家分を折半'], RND = ['小数のまま', '五捨六入', '四捨五入', '切り捨て'], CHO = ['満貫払い', '精算で引く'];
+function ruleText(r) {
+  return `${LEN[LENV.indexOf(r.length)] || '半荘'}・${r.startPoints}点持ち${r.returnPoints}点返し\nウマ ${r.uma.map(v => v > 0 ? '+' + v : v).join(' / ')}\n${REN[r.renchan]}・飛び${TOBI[r.tobi]}・${RON[r.ronMode]}` + (r.players === 3 ? '・' + SAN[r.sanmaTsumo] : '') + (r.extension ? '・延長あり' : '') + (r.kiriage ? '・切り上げ満貫' : '');
+}
+function setupSheet(n0) {
+  let n = n0, rules = null;
+  const names = S.setup.names.slice();
+  return simple('対局の準備', (b, f) => {
+    if (G()) { b.append(note('ほかの人が対局を始めました。')); f.append(button('閉じる', 'gold', closeAll)); return; }
+    if (!rules) rules = JSON.parse(JSON.stringify(n === 4 ? S.setup.r4 : S.setup.r3));
+    b.append(chips(['4人麻雀', '3人麻雀'], n === 4 ? 0 : 1, k => { const v = k ? 3 : 4; if (v !== n) { n = v; rules = null; } }), H3('席（東が起家）'));
+    for (let i = 0; i < n; i++) b.append(row('東南西北'[i] + '  ' + names[i], '変える', () => open(textSheet('東南西北'[i] + ' の名前', names[i], [...new Set(S.setup.names.concat(names))], v => {
+      const o = names.indexOf(v);
+      if (o >= 0 && o !== i) names[o] = names[i];
+      names[i] = v;
+    }))));
+    b.append(el('div', { className: 'two' }, button('席をくじで決める', '', () => {
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
+      refresh();
+    }), button('1つずつ回す', '', () => { const x = names.slice(0, n); x.push(x.shift()); x.forEach((v, i) => { names[i] = v; }); refresh(); })), H3('ルール'));
+    const ps = S.setup.presets.filter(p => p.players === n);
+    if (ps.length) b.append(chips(ps.map(p => p.name), ps.findIndex(p => p.name === rules.name), k => { rules = JSON.parse(JSON.stringify(ps[k])); }));
+    b.append(el('div', { className: 'box', textContent: ruleText(rules) }), row('ルールを変える', rules.name, () => open(ruleSheet(rules, r => { rules = r; }))));
+    f.append(button('対局を始める', 'gold', async () => {
+      const nm = names.slice(0, n);
+      if (new Set(nm).size < n) return toast('同じ名前の人がいます。別の名前にしてください');
+      if (await send('start', { names: nm, rules })) { sheets = sheets.filter(x => x.back); render(); }
+    }));
+  }, { keep: true });
+}
+function ruleSheet(r0, done) {
+  let r = JSON.parse(JSON.stringify(r0));
+  const three = r.players === 3;
+  const s = simple(`ルール（${r.players}人）`, (b, f) => {
+    const num = (t, v, u, m, set) => b.append(row(t, v + u, () => open(padSheet(t, v, u, m, set))));
+    const yes = (t, k) => b.append(row(t, r[k] ? 'あり' : 'なし', () => { r[k] = !r[k]; refresh(); }));
+    const pick = (l, set) => b.append(el('div', { className: 'chips' }, l.map(([t, on, v]) => chip(t, on, () => { set(v); refresh(); }))));
+    const round = v => Math.max(100, Math.floor(v / 100) * 100);
+    b.append(H3('初期の点数'));
+    pick((three ? [35000, 30000, 40000, 25000, 50000] : [25000, 30000, 27000, 20000, 35000]).map(v => [String(v), r.startPoints === v, v]), v => { r.startPoints = v; r.returnPoints = Math.max(r.returnPoints, v); });
+    num('初期の点数（自由に）', r.startPoints, '点', false, v => { r.startPoints = round(v); });
+    b.append(H3('返しの点数（差がトップのオカになる）'));
+    pick((three ? [35000, 40000, 45000] : [25000, 30000, 35000]).map(v => [String(v), r.returnPoints === v, v]), v => { r.returnPoints = v; });
+    num('返しの点数（自由に）', r.returnPoints, '点', false, v => { r.returnPoints = round(v); });
+    b.append(H3('ウマ（順位ごとのポイント）'));
+    pick((three ? [[20, 0, -20], [15, 0, -15], [30, 0, -30], [10, 0, -10], [0, 0, 0]] : [[20, 10, -10, -20], [10, 5, -5, -10], [30, 10, -10, -30], [15, 5, -5, -15], [0, 0, 0, 0]]).map(u => [!u[0] ? 'なし' : three ? u[0] + '-0' : u[1] + '-' + u[0], String(u) === String(r.uma), u]), u => { r.uma = u.slice(); });
+    r.uma.forEach((v, i) => num(i + 1 + '位のウマ', v, '', true, x => { r.uma[i] = x; }));
+    const us = r.uma.reduce((a, v) => a + v, 0);
+    if (us) b.append(note(`ウマの合計が 0 ではありません（${signed(us)}）。差は1位で合わせます。`));
+    b.append(H3('長さ'), chips(LEN, LENV.indexOf(r.length), k => { r.length = LENV[k]; }));
+    yes('延長戦（返しの点数に届かないとき）', 'extension');
+    b.append(H3('連荘'), chips(REN, r.renchan, k => { r.renchan = k; }));
+    yes('オーラスのあがりやめ（親が1位）', 'agariYame');
+    yes('オーラスのテンパイやめ（親が1位）', 'tenpaiYame');
+    b.append(H3('飛び'), chips(TOBI, r.tobi, k => { r.tobi = k; }));
+    if (r.tobi) num('飛び賞', r.tobiPt, 'ポイント', false, v => { r.tobiPt = v; });
+    b.append(H3('複数のロン'), chips(three ? RON.slice(0, 2) : RON, three ? Math.min(1, r.ronMode) : r.ronMode, k => { r.ronMode = k; }));
+    if (three) b.append(H3('3人麻雀のツモ'), chips(SAN, r.sanmaTsumo, k => { r.sanmaTsumo = k; }));
+    b.append(H3('点数'));
+    yes('切り上げ満貫（30符4翻・60符3翻）', 'kiriage');
+    yes('数え役満（13翻以上）', 'kazoe');
+    num('1本場・ロンで足す点', r.honbaRon, '点', false, v => { r.honbaRon = Math.min(v, 100000); });
+    num('1本場・ツモで1人が足す点', r.honbaTsumo, '点', false, v => { r.honbaTsumo = Math.min(v, 100000); });
+    num('ノーテン罰符の総額', r.notenTotal, '点', false, v => { r.notenTotal = Math.min(v, 100000); });
+    yes('流し満貫', 'nagashi');
+    yes('リーチに1000点が必要', 'riichiNeed');
+    b.append(H3('チョンボ'), chips(CHO, r.chomboMode, k => { r.chomboMode = k; }));
+    if (r.chomboMode) num('引くポイント', r.chomboPt, 'ポイント', false, v => { r.chomboPt = Math.min(v, 100000); });
+    b.append(H3('精算'), chips(RND, r.rounding, k => { r.rounding = k; }),
+      row('同点のとき', r.tieSplit ? '順位点を分ける' : '起家に近い人が上', () => { r.tieSplit = !r.tieSplit; refresh(); }), row('残った供託', r.sticksToTop ? '1位がもらう' : 'だれももらわない', () => { r.sticksToTop = !r.sticksToTop; refresh(); }));
+    num('チップ1枚（0なら使わない）', r.chipPt, 'ポイント', false, v => { r.chipPt = Math.min(v, 100000); });
+    b.append(H3('ルールの保存'), row('名前を付けて保存', r.name, () => open(textSheet('ルールの名前', r.name, [], async v => {
+      r.name = v;
+      if (await send('preset', { rules: r })) toast(`「${v}」を保存しました`);
+    }))));
+    f.append(button('やめる', '', close), button('このルールにする', 'gold', () => { sheets.pop(); done(r); render(); }));
+  }, { keep: true });
+  return s;
+}
+
+// ───────────── 大きさの変化（回転・折りたたみ・キーボード・バーの出入り）
+let lastSize = '';
+function resize() {
+  const v = window.visualViewport, h = v ? v.height * (v.scale || 1) : innerHeight;
+  app.style.height = Math.round(Math.min(h, innerHeight)) + 'px';
+  if (v && v.offsetTop > 0 && document.activeElement && document.activeElement.tagName === 'INPUT') window.scrollTo(0, 0);
+  const k = stage.clientWidth + 'x' + stage.clientHeight + '/' + devicePixelRatio;
+  if (k === lastSize) return;
+  lastSize = k;
+  if (!S) return;
+  if (G()) layout(); else buildHome();
+  if (host) host.style.padding = getComputedStyle(app).padding;
+}
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+// 二本指の拡大や二度押しの拡大で、配置がずれないようにする
+document.addEventListener('gesturestart', e => e.preventDefault());
+// ───────────── 直接つなぐ（モバイル通信のまま）
+function directBox(...kids) { stage.replaceChildren(el('div', { className: 'home' }, el('div', null, el('h1', { textContent: '麻雀点数管理' }), ...kids))); }
+async function startDirect() {
+  const offer = location.hash.startsWith('#O1.') ? location.hash.slice(4) : '';
+  // 招待は1回だけなので、アドレス欄と履歴に残さない
+  history.replaceState(history.state, '', location.pathname);
+  if (!window.RTCPeerConnection) return directBox(el('p', { textContent: 'このブラウザは直接の通信に対応していません。ほかのブラウザで開いてください。' }));
+  if (!offer) return directBox(el('p', { textContent: '親機（Android アプリ）の画面に出る QR コードを、カメラで読み取って開いてください。' }),
+    note('このページは、端末同士を直接つなぐためのものです。対局の内容は、親機とこの端末の間だけでやりとりします。'));
+  directBox(el('p', { textContent: '準備しています…' }));
+  const os = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'PC';
+  let opened = false;
+  const l = P2P.guest(offer, {
+    name: os,
+    open() { opened = true; link = l; seen = Date.now(); offline(false); load(); },
+    version(v) { seen = Date.now(); offline(false); if (!S || String(S.ver) !== v) load(); },
+    state(st) { if (opened) offline(st === 'disconnected'); },
+    close(why) {
+      link = null;
+      S = null;
+      sheets = [];
+      renderSheet();
+      offline(false);
+      shownGid = null;
+      cards = [];
+      directBox(el('p', { className: 'big', textContent: why }), el('p', { textContent: opened ? '親機に新しい QR を出してもらい、カメラで読み取ってください。' : '回線の組み合わせによっては、直接つながらないことがあります。もう一度試すか、テザリングなど別のつなぎ方を使ってください。' }));
+    }
+  });
+  try {
+    const answer = await l.start(), cv = el('canvas', { style: 'width:min(86vmin,360px);height:auto;margin:auto;border-radius:10px;image-rendering:pixelated' });
+    P2P.drawQr(cv, answer);
+    const go = button('親機に読み取ってもらったら押す', 'gold', () => {
+      directBox(el('p', { className: 'big', textContent: 'つないでいます…' }));
+      l.go();
+    });
+    directBox(el('p', { textContent: 'この QR を、親機の画面で読み取ってもらってください。' }), cv, go,
+      button('文字をコピー（離れた親機に送るとき）', '', async () => { try { await navigator.clipboard.writeText(answer); toast('コピーしました'); } catch (e) { prompt('長押しでコピーしてください', answer); } }),
+      note('つながるまで、この画面を開いたままにしてください。'));
+  } catch (e) { l.close(); directBox(el('p', { className: 'big', textContent: e.message || 'つなげませんでした' }), el('p', { textContent: '親機に新しい QR を出してもらってください。' })); }
+}
+resize();
+if (DIRECT) {
+  addEventListener('hashchange', () => { if (location.hash.startsWith('#O1.')) location.reload(); });
+  startDirect();
+} else {
+  connect();
+  load();
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (G()) paint(); });
+</script>
+</body>
+</html>
