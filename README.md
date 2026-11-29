@@ -4,9 +4,9 @@
 アプリを入れるのは1人だけで、ほかの人は iPhone でも Android でも、ブラウザから同じ対局を見たり操作したりできます。
 
 <p align="center">
-  <img src="images/game.png" width="260" alt="対局中の画面。4人の点数が、それぞれの席に向いて表示されている">
-  <img src="images/riichi.png" width="260" alt="リーチの演出">
-  <img src="images/win.png" width="260" alt="跳満であがったときの演出">
+  <img src="images/game.png" width="32%" alt="対局中の画面。4人の点数が、それぞれの席に向いて表示されている">
+  <img src="images/riichi.png" width="32%" alt="リーチの演出">
+  <img src="images/win.png" width="32%" alt="跳満であがったときの演出">
 </p>
 
 > 画面の名前と点数は、説明のために作った見本です。
@@ -24,9 +24,9 @@
 役を選ぶと翻数が自動で入り、記録にも残ります（選ばなくてもかまいません）。
 
 <p align="center">
-  <img src="images/agari.png" width="260" alt="あがりの入力画面">
-  <img src="images/yaku.png" width="260" alt="役を選ぶ画面">
-  <img src="images/move.png" width="260" alt="点数が移ったところ">
+  <img src="images/agari.png" width="32%" alt="あがりの入力画面">
+  <img src="images/yaku.png" width="32%" alt="役を選ぶ画面">
+  <img src="images/move.png" width="32%" alt="点数が移ったところ">
 </p>
 
 - ツモ・ロン・ダブロン・トリロン、責任払い、流し満貫、途中流局、チョンボに対応
@@ -35,9 +35,9 @@
 ## 履歴・逆転条件・成績
 
 <p align="center">
-  <img src="images/history.png" width="260" alt="点数の推移グラフと、局ごとの記録">
-  <img src="images/comeback.png" width="260" alt="順位を上げるのに必要なあがり">
-  <img src="images/totals.png" width="260" alt="集まりごとの成績">
+  <img src="images/history.png" width="32%" alt="点数の推移グラフと、局ごとの記録">
+  <img src="images/comeback.png" width="32%" alt="順位を上げるのに必要なあがり">
+  <img src="images/totals.png" width="32%" alt="集まりごとの成績">
 </p>
 
 - **履歴**: 役・リーチした人・テンパイ・供託の動きを、局の順に残します。点数の推移グラフもあります。
@@ -57,8 +57,8 @@ Galaxy Z Flip7 のカバー画面でも、閉じたまま点数の確認と入�
 アプリの「共有」で出る QR コードを読み取ると、ブラウザで同じ対局が開きます。だれが操作しても、全員の画面がすぐに変わります。
 
 <p align="center">
-  <img src="images/web-phone.png" width="230" alt="スマホのブラウザの画面">
-  <img src="images/web-tablet.png" width="520" alt="タブレットのブラウザの画面">
+  <img src="images/web-phone.png" width="26%" alt="スマホのブラウザの画面">
+  <img src="images/web-tablet.png" width="70%" alt="タブレットのブラウザの画面">
 </p>
 
 | つなぎ方 | 向いている場面 |
