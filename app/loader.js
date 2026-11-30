@@ -128,7 +128,8 @@
   async function run(b, m) {
     running = true;
     window.MJ_VERSION = `${b.version}（${m.ver}）`;
-    window.MJ_SHELL = { forget };
+    // iPhone の Safari で使っているときだけ、ホーム画面への引き継ぎを出せる
+    window.MJ_SHELL = { forget, home: safari && await get('text').catch(() => null) ? () => { sessionStorage.setItem('mj.home', '1'); location.reload(); } : null };
     const css = document.getElementById('gate-css');
     document.head.append(el('style', { textContent: b.css }));
     if (css) css.remove();
@@ -136,7 +137,7 @@
     for (const s of b.js) await script(s);
   }
   async function forget() {
-    await set({ key: undefined, cur: undefined, revoked: undefined, join: undefined }).catch(() => { });
+    await set({ key: undefined, cur: undefined, revoked: undefined, join: undefined, text: undefined }).catch(() => { });
     location.reload();
   }
 
@@ -213,9 +214,9 @@
           msg.textContent = '届きました。準備しています…';
           // 先に保存する（本体を受け取れなくても、次に開いたときに続けられる）
           const key = await importKey(k);
-          await set({ key, join: undefined });
+          await set({ key, join: undefined, text: safari ? k : undefined });
           stop = true;
-          return begin(key);
+          return safari ? homeScreen(k, key) : begin(key);
         }
         msg.textContent = '申し込みました。渡す人の操作を待っています。この画面を開いたままお待ちください…';
       } catch (e) {
@@ -254,7 +255,7 @@
           if (!shown) {
             shown = true;
             if (mayJoin) box.replaceChildren(head, ...form());
-            else box.replaceChildren(head, p('ホーム画面に追加して、そこから開くと受け取れます。'), button('このまま Safari で受け取る', () => box.replaceChildren(head, ...form()), true));
+            else box.replaceChildren(head, p('先にホーム画面に追加して、そこから開いて受け取るのが確実です。ここで受け取り、後で引き継ぐこともできます。'), button('ここで受け取る', () => box.replaceChildren(head, ...form()), true));
           }
         }
       } catch (e) { /* つながらない。キーの入力はできる */ }
@@ -266,6 +267,35 @@
 
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+
+  // iPhone の Safari（ホーム画面のアプリとは、保存場所が別）
+  const safari = ios && !standalone;
+  const readKey = t => normalize((/#k=([0-9A-Za-z-]{1,60})/.exec(t) || [0, t])[1]);
+  const copyKey = (k, msg) => button('キーをコピー', async () => { try { await navigator.clipboard.writeText(pretty(k)); msg.textContent = 'コピーしました。ホーム画面のアプリで「コピーしたキーを貼り付けて開く」を押してください。'; } catch (e) { msg.textContent = 'コピーできませんでした。キー: ' + pretty(k); } }, true);
+  /** ホーム画面に引き継ぐ。アドレスにキーを付けておくと、追加したアイコンがキー入りで開く。 */
+  function homeScreen(k, key) {
+    history.replaceState(history.state, '', location.pathname + '#k=' + pretty(k));
+    const msg = p('', 'msg');
+    let busy = false;
+    screen(p('キーを受け取りました', 'big'), el('div', { className: 'box' }, p('ホーム画面から使う（おすすめ）'), p('① 共有ボタン（□に↑）→「ホーム画面に追加」\n② ホーム画面のアイコンから開く'), p('この画面のまま追加すると、キーの入力を省けます。')),
+      p('もしキーを聞かれたら、ここでコピーして、ホーム画面のアプリで貼り付けてください。', 'small'), copyKey(k, msg),
+      button('このままここで使う', async () => {
+        if (busy) return;
+        busy = true;
+        msg.textContent = '準備しています…';
+        try {
+          const own = key || await importKey(k);
+          if (!key) { const m = await fetchManifest(), b = await install(m, own, { key: own, text: k }); clear(); return await run(b, m); }
+          clear();
+          const cur = await get('cur').catch(() => null);
+          if (cur) try { return await run(await decrypt(cur.m, cur.bin, own), cur.m); } catch (e) { /* 控えが壊れている */ }
+          await begin(own);
+        } catch (e) {
+          msg.textContent = e.kind === 'closed' ? 'このキーでは開けません。渡した人に聞いてください。' : e.kind ? e.message : 'この端末に保存できませんでした。プライベートモードでは使えないことがあります。';
+        } finally { busy = false; }
+      }, true), msg, p('ホーム画面のアプリとここでは、記録が別になります。', 'small'));
+    const clear = () => history.replaceState(history.state, '', location.pathname);
+  }
 
   function askKey(message, given) {
     const input = el('input', { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX', value: given ? pretty(given) : '', maxLength: 60 });
@@ -280,19 +310,28 @@
       busy = true;
       msg.textContent = '確かめています…';
       try {
-        const key = await importKey(k), m = await fetchManifest(), b = await install(m, key, { key });
+        const key = await importKey(k), m = await fetchManifest(), b = await install(m, key, { key, text: safari ? k : undefined });
         input.value = '';
-        await run(b, m);
+        if (safari) homeScreen(k, key);
+        else await run(b, m);
       } catch (e) {
         msg.textContent = e.kind === 'closed' ? 'このキーでは開けません。文字を確かめるか、渡した人に聞いてください。' : e.kind ? e.message : 'この端末に保存できませんでした。プライベートモードでは使えないことがあります。';
       } finally { busy = false; }
     }
     input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    screen(p('使うには、キーが要ります。'), given ? null : deskBox(!(ios && !standalone)), input, button('開く', go), msg,
-      ios && !standalone ? el('div', { className: 'box' }, p('iPhone・iPad では、先にホーム画面に追加してください。'), p('① 共有ボタン →「ホーム画面に追加」\n② ホーム画面のアイコンから開く\n③ そこでキーを入れる'), p('Safari とホーム画面のアプリでは、キーと記録が別になることがあります。'),
-        given ? button('キーをコピー', async () => { try { await navigator.clipboard.writeText(pretty(given)); msg.textContent = 'コピーしました'; } catch (e) { msg.textContent = '上の欄のキーを長押しでコピーしてください'; } }, true) : null) : null,
+    // ほかの画面でコピーしたキー（リンクごとでもよい）を、1回で入れる
+    const paste = navigator.clipboard && navigator.clipboard.readText ? button('コピーしたキーを貼り付けて開く', async () => {
+      let t = '';
+      try { t = await navigator.clipboard.readText(); } catch (e) { msg.textContent = '貼り付けられませんでした。欄を長押しして貼り付けてください。'; return; }
+      const k = readKey(t);
+      if (!k) { msg.textContent = 'コピーした文字がキーではありません。'; return; }
+      input.value = pretty(k);
+      go();
+    }, true) : null;
+    screen(p('使うには、キーが要ります。'), given ? null : deskBox(!safari), input, button('開く', go), paste, msg,
+      safari ? el('div', { className: 'box' }, p('iPhone・iPad では、先にホーム画面に追加してください。'), p('① 共有ボタン →「ホーム画面に追加」\n② ホーム画面のアイコンから開く\n③ そこでキーを入れる'), p('Safari とホーム画面のアプリでは、キーと記録が別になることがあります。')) : null,
       p('キーは、この端末の中だけに保存します。どこにも送りません。', 'small'));
-    if (given && !(ios && !standalone)) go();
+    if (given && !safari) go();
   }
 
   /** 止められたとき。本体はないが、記録は残っているので、書き出せるようにする。 */
@@ -352,16 +391,22 @@
     if (!window.isSecureContext || !window.indexedDB || !window.crypto || !crypto.subtle || typeof DecompressionStream === 'undefined' || !navigator.locks)
       return screen(p('このブラウザでは使えません。', 'big'), p('iPhone・iPad は iOS 16.4 以上の Safari、Android と PC は新しい Chrome などで開いてください。'));
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
-    let key, cur, revoked, joining;
-    try { [key, cur, revoked, joining] = [await get('key'), await get('cur'), await get('revoked'), await get('join')]; } catch (e) {
+    // iPhone では、ホーム画面のアイコンが今のアドレス（キー入り）を覚えるように、マニフェストを付けない
+    if (!ios) document.head.append(el('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
+    let key, cur, revoked, joining, text, home = '';
+    try { home = sessionStorage.getItem('mj.home') || ''; sessionStorage.removeItem('mj.home'); } catch (e) { /* 使えない */ }
+    try { [key, cur, revoked, joining, text] = [await get('key'), await get('cur'), await get('revoked'), await get('join'), await get('text')]; } catch (e) {
       return screen(p('この端末に保存したものを読めませんでした。', 'big'), p('プライベートモードでは使えないことがあります。'), button('もう一度', () => location.reload()));
     }
+    if (safari && given && (!key || text === given)) return homeScreen(given, key);
+    if (safari && home && key && text) return homeScreen(text, key);
     if (!key && joining && GATE && !given) return waitKey(joining);
     if (!key) return askKey(given ? '' : h ? '渡されたキーの形が違います。' : '', given);
     if (revoked && !cur) {
       // 封筒が戻っていれば、また使える
       try { return await run(...await again(key)); } catch (e) { /* 戻っていない */ }
-      return given ? askKey('', given) : stopped(key);
+      // ホーム画面のアイコンは、いつもキー入りで開く（新しいキーを渡されたのではない）
+      return given && !(ios && standalone) ? askKey('', given) : stopped(key);
     }
     if (cur) {
       let b = null;
