@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mahjong-gate.tenboboard.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="麻雀点数">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0a3a2b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>麻雀点数管理</title>
+<style id="gate-css">
+html, body { margin: 0; min-height: 100%; background: #0a3a2b; color: #f3ead2; font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
+#gate { max-width: 460px; margin: 0 auto; padding: max(36px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom)); text-align: center; line-height: 1.7; }
+#gate img { border-radius: 20px; }
+#gate h1 { font-size: 24px; color: #ecd08c; margin: 12px 0 18px; }
+#gate p { margin: 8px 0; white-space: pre-line; }
+#gate .big { font-size: 19px; font-weight: 700; }
+#gate .small { font-size: 13px; opacity: .75; }
+#gate .msg { min-height: 1.7em; color: #ffd27a; }
+#gate .box { border: 1px solid #c9a64f; border-radius: 12px; padding: 8px 14px; margin: 16px 0; text-align: left; font-size: 15px; }
+#gate input { box-sizing: border-box; width: 100%; padding: 14px 10px; border-radius: 12px; border: 2px solid #c9a64f; background: #06251b; color: #fff; font: 600 16px ui-monospace, Consolas, monospace; text-align: center; text-transform: uppercase; }
+#gate input::placeholder { color: #6f8f82; font-size: 12px; }
+#gate .desk:not(:empty) { border: 2px solid #c9a64f; border-radius: 14px; padding: 10px 14px 12px; margin: 0 0 18px; background: #06251b; }
+#gate input.name { text-transform: none; font-family: system-ui, sans-serif; }
+#gate input.name::placeholder { font-size: 15px; }
+#gate button { box-sizing: border-box; width: 100%; min-height: 50px; margin-top: 12px; border-radius: 12px; border: 0; background: #e0bc6c; color: #241a06; font: 700 17px system-ui, sans-serif; }
+#gate button.sub { background: transparent; color: #ecd08c; border: 1px solid #c9a64f; }
+</style>
+</head>
+<body>
+<noscript>JavaScript を使える設定にしてください。</noscript>
+<script src="loader.js"></script>
+</body>
+</html>
