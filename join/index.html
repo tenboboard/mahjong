@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-QhMIKpD08CD9jDgN+SmtUoU7H3s1n0PIm/zd74lm49Y='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src wss://mahjong-gate.tenboboard.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-2O+MM+0++Fkmjc9vh6G1MkOpRDiDadRSRgHbpddN9Js='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1138,7 +1138,7 @@ function buildHome() {
   const cv = el('canvas');
   stage.replaceChildren(el('div', { className: 'home' }, el('div', null, cv, el('h1', { textContent: '麻雀点数管理' }),
     el('div', { className: 'two' }, button('4人で打つ', 'gold', () => open(setupSheet(4))), button('3人で打つ', 'gold', () => open(setupSheet(3)))),
-    el('div', { className: 'two' }, button('成績', '', () => open(totalsSheet())), button('早見表', '', () => open(tableSheet())), button('表示', '', () => open(viewSheet()))), el('div', { className: 'two' }, button('役の一覧', '', () => open(bookSheet()))),
+    el('div', { className: 'two' }, button('成績', '', () => open(totalsSheet())), button('早見表', '', () => open(tableSheet())), button('表示', '', () => open(viewSheet()))), el('div', { className: 'two' }, button('役のヒント（初心者向け）', '', () => open(hintCam())), button('役の一覧', '', () => open(bookSheet()))),
     el('p', { className: 'note', textContent: '共有に参加しています。ここでの操作は、全員の画面に反映されます。' }))));
   const [c, w, h] = fit(cv), th = Math.min(h * .86, w / 2.75), tw = th * .74;
   [0, 2, 1].forEach(i => {
@@ -1356,6 +1356,7 @@ function agariSheet(w0) {
     }
     if (st.pv && st.pv.labels && ready(w)) b.append(el('div', { className: 'big', textContent: st.pv.labels[k] || '' }));
     const yk = pickLabels(x.pick).join('・');
+    b.append(row(x.hand ? '読んだ牌を直す' : 'カメラで役を読む', x.hand ? '読み取り済み' : '', () => open(x.hand ? handSheet(w, st, x.hand, null) : camSheet(w, st))));
     b.append(row('役を選ぶ（任意）', yk || '記録に残す', () => open(yakuSheet(w, st, () => take(x)))));
     if (yk && !x.hand && !x.direct && ready(w) && (pickHan(x.pick) !== x.han || pickYakuman(x.pick) !== x.ykm)) b.append(note('選んだ役の翻数と、上の翻数が違います。'));
     b.append(el('div', { className: 'chips' }, chip(x.direct ? '翻・符で入れる' : '点数を直接入れる', false, () => { x.direct = !x.direct; refresh(); })));
@@ -1385,6 +1386,8 @@ function agariSheet(w0) {
       const p = problem();
       if (!p) look();
       if (st.tsumo != null) st.win.forEach((w, k) => points(b, w, k));
+      // ロン・ツモを選ぶ前でも、カメラで読める（あがり牌の向きから決める）
+      else st.win.forEach(w => b.append(H3(who(g(), w)), row('カメラで役を読む', 'ロン・ツモも自動', () => open(camSheet(w, st)))));
       b.append(H3('確認'));
       const ok = !p && st.pv && !st.pv.problem;
       if (p) b.append(note(p));
@@ -1406,6 +1409,7 @@ function agariSheet(w0) {
 /** 登録できたら入力の画面を閉じる（終局の画面は残す）。 */
 function closeForms() { sheets = sheets.filter(s => s.final); render(); }
 
+// ───────────── カメラで役を読む（写真はこの端末の中で読み、どこにも送らない・残さない）
 const TNUM = '五一二三四五六七八九', THONOR = '東南西北白發中', MELDS = ['チー', 'ポン', '明槓', '暗槓'];
 const kindOf = t => 'mpsz'.indexOf(t[1]) * 9 + (+t[0] || 5) - 1, tileName = k => (k % 9 + 1) + 'mpsz'[Math.floor(k / 9)];
 function tileEl(t, on, f) {
@@ -1447,6 +1451,82 @@ function guides(box, wide, sample, only) {
   });
 }
 const HOW = '・手牌: 1列に、すき間なく\n・あがり牌: 手牌から1枚だけ離す。手牌と同じ向き＝ツモ、横向き（90度）＝ロン\n・鳴き・カン: 同じ並びに、1組ずつ離す。暗槓は両端を裏にする\n・ドラ表示牌: 奥に、手牌と同じ向きで（つなげなくてよい）\nロン・ツモと牌は、あとから直せます。枠は目安で、少しはみ出しても読めます。';
+function camSheet(w, st) {
+  // 自前のカメラは https（直接つないだとき）だけで使える
+  const own = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  const box = el('div'), v = el('video', { muted: true, playsInline: true });
+  v.setAttribute('playsinline', '');
+  let stream = null, state = own ? '' : 'no', asked = false;
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const s = {
+    title: () => 'カメラで役を読む',
+    keep: true,
+    build(b, f) {
+      if (!G() || st.hand !== G().log.length) { stop(); b.append(note('ほかの人が先に局を進めました。この画面を閉じて、もう一度確かめてください。')); f.append(button('閉じる', 'gold', closeAll)); return; }
+      const live = state !== 'no';
+      if (live && !v.isConnected) box.prepend(v);
+      if (!live) v.remove();
+      guides(box, camWide || !live, !live);
+      b.append(box);
+      if (live && !asked) {
+        asked = true;
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false }).then(x => {
+          if (shownSheet !== s) return x.getTracks().forEach(t => t.stop());
+          stream = x;
+          v.srcObject = x;
+          v.play().catch(() => 0);
+          // 画面を閉じたら、カメラを止める
+          const t = setInterval(() => { if (!v.isConnected || shownSheet !== s) { stop(); clearInterval(t); } }, 700);
+        }).catch(() => { state = 'no'; if (shownSheet === s) refresh(); });
+      } else if (stream) v.play().catch(() => 0);
+      if (live) b.append(chips(['横長に撮る', '縦長に撮る'], camWide ? 0 : 1, i => { camWide = !i; }));
+      b.append(note(HOW));
+      if (live) b.append(row('スマホのカメラ・写真を使う', '', () => pickFile(w, st)));
+      f.append(button('戻る', '', close), button(live ? '撮る' : '撮る・写真を選ぶ', 'gold', () => {
+        if (!live) return pickFile(w, st);
+        if (!stream || !v.videoWidth) return toast('カメラの準備ができていません');
+        const a = camWide ? 4 / 3 : 3 / 4, W = v.videoWidth, H = v.videoHeight, cw = Math.min(W, H * a), ch = cw / a;
+        sendPhoto(w, st, v, (W - cw) / 2, (H - ch) / 2, cw, ch);
+      }));
+    }
+  };
+  return s;
+}
+async function sendPhoto(w, st, im, x, y, cw, ch) {
+  if (shooting) return;
+  shooting = true;
+  toast(hintWorker ? '写真を読んでいます…' : '準備しています…（最初だけ、約5MB を受け取ります）');
+  try {
+    // 小さくして読む
+    const k = Math.min(1, 1800 / Math.max(cw, ch)), cv = el('canvas');
+    cv.width = Math.round(cw * k);
+    cv.height = Math.round(ch * k);
+    cv.getContext('2d').drawImage(im, x, y, cw, ch, 0, 0, cv.width, cv.height);
+    const r = await camRead(cv);
+    if (!r.hand.length) toast(r.problem || '牌が見つかりませんでした');
+    else if (G() && st.hand === G().log.length && shownSheet && shownSheet.title() === 'カメラで役を読む') {
+      if (!YAKU) YAKU = await api('yaku');
+      const h = { tiles: r.hand, win: r.win, melds: r.melds, dora: r.dora, ura: [], tsumo: st.tsumo == null ? !r.sideways : st.tsumo, nuki: 0 };
+      const auto = st.tsumo != null ? `先に選んだ「${h.tsumo ? 'ツモ' : 'ロン'}」にしています。` : !r.win ? '' : `あがり牌が${r.sideways ? '横向きなので「ロン」' : '手牌と同じ向きなので「ツモ」'}にしました。違えば押して変えてください。`;
+      close();
+      open(handSheet(w, st, h, r.problem, auto));
+    }
+  } catch (e) { toast(e.message && e.status !== undefined ? e.message : hintWorker ? '写真を読めませんでした' : '読む部品を受け取れませんでした。電波を確かめて、もう一度お試しください'); } finally { shooting = false; }
+}
+function choosePhoto(done) {
+  const f = el('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+  f.addEventListener('change', async () => {
+    const file = f.files[0];
+    f.remove();
+    if (!file) return;
+    try {
+      done(await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file)));
+    } catch (e) { toast('写真を開けませんでした'); }
+  });
+  document.body.append(f);
+  f.click();
+}
+const pickFile = (w, st) => choosePhoto(im => sendPhoto(w, st, im, 0, 0, im.width, im.height));
 function meldRows(b, h) {
   h.melds.forEach((m, i) => b.append(el('div', { className: 'tiles' }, el('b', { textContent: MELDS[m.type] }), m.tiles.map((t, k) => tileEl(t, false, () => open(tilePick(t, v => {
     if (!v) { h.melds.splice(i, 1); return; }
@@ -1489,13 +1569,165 @@ function localSheet(r) {
     f.append(button('閉じる', 'gold', close));
     if (!withBook(b, s)) return;
     if (!r.local) r.local = [];
-    b.append(note('使う役を押して選びます。役を選ぶときに使われます。地域や集まりによって翻数や条件が違うので、始める前に確かめてください。'));
+    b.append(note('使う役を押して選びます。カメラで役を読むとき、役を選ぶとき、役のヒントに使われます。地域や集まりによって翻数や条件が違うので、始める前に確かめてください。'));
     const l = BOOK.filter(y => y.local);
     b.append(el('div', { className: 'chips' }, chip('すべて使う', false, () => { r.local = l.map(y => y.name); refresh(); }), chip('すべて使わない', !r.local.length, () => { r.local = []; refresh(); })));
     l.forEach(y => {
       const on = r.local.includes(y.name);
       b.append(el('div', { className: 'chips', style: 'margin-top:10px' }, chip((on ? '✓ ' : '') + y.name + '  ' + y.value, on, () => { r.local = on ? r.local.filter(n => n !== y.name) : r.local.concat(y.name); refresh(); })), bookEx(y), note(y.text));
     });
+  }, { keep: true });
+  return s;
+}
+
+// ───────────── 役のヒント（写真も手牌も、この端末の外に出さない）
+let hintWorker = null;
+/** 部品を読み込んで、別のスレッドで動かす。 */
+async function hintStart() {
+  const get = partGet;
+  const [js, d, t] = await Promise.all(['hint.js', 'detect.mjn', 'tile.mjn'].map(get));
+  const code = `self.exports = {}; self.module = { exports: self.exports };\n${new TextDecoder().decode(js)}\n;const H = self.module.exports.read ? self.module.exports : self.exports.read ? self.exports : self;
+    onmessage = e => { const m = e.data; try { postMessage({ id: m.id, r: m.op === 'init' ? (H.init(new Int8Array(m.a), new Int8Array(m.b)), '1') : m.op === 'read' ? H.read(new Int8Array(m.a), m.w, m.h) : H.advise(m.t) }); } catch (x) { postMessage({ id: m.id, e: String(x && x.message || x) }); } };`;
+  const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = new Worker(url), waits = new Map();
+  URL.revokeObjectURL(url);
+  let seq = 0;
+  w.onmessage = e => { const x = waits.get(e.data.id); waits.delete(e.data.id); if (x) e.data.e !== undefined ? x[1](new Error(e.data.e)) : x[0](e.data.r); };
+  w.onerror = () => { waits.forEach(x => x[1](new Error('動かせませんでした'))); waits.clear(); };
+  const call = (m, move) => new Promise((ok, ng) => { m.id = ++seq; waits.set(m.id, [ok, ng]); w.postMessage(m, move || []); });
+  await call({ op: 'init', a: d, b: t }, [d, t]);
+  return call;
+}
+function hint() { return hintWorker || (hintWorker = hintStart().catch(e => { hintWorker = null; throw e; })); }
+async function hintRead(im, x, y, cw, ch) {
+  const call = await hint(), k = Math.min(1, 1600 / Math.max(cw, ch)), cv = el('canvas');
+  cv.width = Math.round(cw * k);
+  cv.height = Math.round(ch * k);
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.drawImage(im, x, y, cw, ch, 0, 0, cv.width, cv.height);
+  const d = c.getImageData(0, 0, cv.width, cv.height);
+  const r = JSON.parse(await call({ op: 'read', a: d.data.buffer, w: cv.width, h: cv.height }, [d.data.buffer]));
+  if (r.win) r.hand.push(r.win);
+  return { tiles: r.hand, melds: r.melds, dora: r.dora };
+}
+async function hintAsk(h) {
+  const call = await hint(), g = G(), rules = g ? g.rules : S.setup.players === 3 ? S.setup.r3 : S.setup.r4;
+  return JSON.parse(await call({ op: 'advise', t: JSON.stringify(Object.assign({ seatWind: 1, roundWind: 0, rules }, h)) }));
+}
+const farText = n => n < 0 ? 'あがっています' : n === 0 ? '聴牌です' : `あと${n}枚で聴牌`;
+const tileLabel = t => t[1] === 'z' ? THONOR[t[0] - 1] : (t[0] === '0' ? '赤' : '') + TNUM[+t[0]] + { m: '萬', p: '筒', s: '索' }[t[1]];
+function hintCam() {
+  const own = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  const box = el('div'), v = el('video', { muted: true, playsInline: true }), out = el('div', { className: 'box', style: 'white-space:pre-line;min-height:96px;font-weight:700', textContent: '手牌を写してください' });
+  v.setAttribute('playsinline', '');
+  let stream = null, state = own ? '' : 'no', asked = false, live = false, busy = false, last = null, ready = false, failed = '';
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const area = () => { const a = camWide ? 4 / 3 : 3 / 4, W = v.videoWidth, H = v.videoHeight, cw = Math.min(W, H * a), ch = cw / a; return [v, (W - cw) / 2, (H - ch) / 2, cw, ch]; };
+  const go = async (...a) => {
+    if (busy) return;
+    busy = true;
+    toast('読んでいます…');
+    try {
+      const h = await hintRead(...a);
+      if (shownSheet !== s) return;
+      if (!h.tiles.length) toast('牌が見つかりませんでした');
+      else { close(); open(hintSheet(h)); }
+    } catch (e) { toast('読めませんでした'); } finally { busy = false; }
+  };
+  const loop = async () => {
+    while (live && shownSheet === s) {
+      if (stream && v.videoWidth && !busy) {
+        busy = true;
+        try {
+          const h = await hintRead(...area());
+          if (h.tiles.length) {
+            const r = await hintAsk(h);
+            if (!r.problem) last = h;
+            out.textContent = r.problem || farText(r.shanten) + (r.waits.length ? '（待ち ' + r.waits.map(w => tileLabel(w.tile)).join('・') + '）' : '') + (r.discards.length && r.shanten >= 0 ? '\n切るなら ' + tileLabel(r.discards[0].tile) : '') + r.goals.map(g => `\n${g.best ? '★' : ''}${g.name}  あと${g.need}枚・なりやすさ ${g.easeText}・${g.ron}点`).join('');
+          } else out.textContent = '手牌を写してください';
+        } catch (e) { out.textContent = '読めませんでした'; } finally { busy = false; }
+      }
+      await new Promise(r => setTimeout(r, 200));
+    }
+  };
+  const s = simple('役のヒント', (b, f) => {
+    const cam = state !== 'no';
+    if (cam && !v.isConnected) box.prepend(v);
+    if (!cam) v.remove();
+    guides(box, camWide || !cam, !cam, [['手牌（1列に）', 3, 34, 94, 34]]);
+    b.append(box);
+    if (!asked) {
+      asked = true;
+      hint().then(() => { ready = true; }, e => { failed = 'ヒントの部品を読み込めませんでした（' + e.message + '）'; }).then(() => { if (shownSheet === s) refresh(); });
+      if (cam) navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }).then(x => {
+        if (shownSheet !== s) return x.getTracks().forEach(t => t.stop());
+        stream = x;
+        v.srcObject = x;
+        v.play().catch(() => 0);
+        const t = setInterval(() => { if (!v.isConnected || shownSheet !== s) { live = false; stop(); clearInterval(t); } }, 700);
+      }).catch(() => { state = 'no'; if (shownSheet === s) refresh(); });
+    } else if (stream) v.play().catch(() => 0);
+    if (failed) b.append(el('div', { className: 'note', style: 'color:#ff8a7a', textContent: failed }));
+    else if (!ready) b.append(note('準備しています…（最初だけ、約5MB を読み込みます）'));
+    if (live) b.append(out);
+    else {
+      if (cam) b.append(chips(['横長に撮る', '縦長に撮る'], camWide ? 0 : 1, i => { camWide = !i; }));
+      b.append(note('手牌だけを1列に写してください。13枚（ツモった後なら14枚）で案内します。写真と手牌は、この端末の中だけで読み、どこにも送りません。'));
+      if (cam) b.append(row('スマホのカメラ・写真を使う', '', () => choosePhoto(im => go(im, 0, 0, im.width, im.height))));
+    }
+    f.append(button('戻る', '', close));
+    if (cam) f.append(button(live ? '止める' : '映像で見る', ready ? '' : 'off', () => { if (!ready) return; live = !live; refresh(); if (live) loop(); }));
+    f.append(button(!cam ? '撮る・写真を選ぶ' : live ? '詳しく' : '撮る', 'gold' + (ready ? '' : ' off'), () => {
+      if (!ready) return toast(failed || '準備しています');
+      if (!cam) return choosePhoto(im => go(im, 0, 0, im.width, im.height));
+      if (live) return last ? (close(), open(hintSheet(last))) : toast('手牌を写してください');
+      if (!stream || !v.videoWidth) return toast('カメラの準備ができていません');
+      go(...area());
+    }));
+  }, { keep: true });
+  return s;
+}
+function hintSheet(h) {
+  let res = null, sig = '', seq = 0, wind = 1, round = 0, seat = view.seat, turn = 0;
+  const s = simple('役のヒント', (b, f) => {
+    const g = G();
+    if (g && seat >= 0 && seat < g.n) { wind = '東南西北'.indexOf(g.winds[seat]); round = g.round % 4; }
+    const sit = g && !g.ended && seat >= 0 && seat < g.n ? { points: g.points, names: g.names, seat, dealer: g.winds.indexOf('東'), honba: g.honba, sticks: g.sticks, round: g.round, length: g.rules.length } : null;
+    const q = Object.assign({ seatWind: wind, roundWind: round, draws: [14, 9, 5][turn], situation: sit }, h), now = JSON.stringify(q);
+    if (now !== sig) {
+      sig = now;
+      res = null;
+      const n = ++seq;
+      hintAsk(q).then(r => r, () => ({ problem: '計算できませんでした' })).then(r => { if (n === seq) { res = r; if (shownSheet === s) refresh(); } });
+    }
+    const line = (t, x) => el('div', { className: 'tiles' }, tileEl(t, false), el('span', { textContent: x, style: 'flex:1' }));
+    if (!res) b.append(note('計算しています…'));
+    else if (res.problem) b.append(el('div', { className: 'note', style: 'color:#ff8a7a', textContent: res.problem }));
+    else {
+      b.append(el('div', { className: 'big', textContent: farText(res.shanten) }));
+      if (res.complete) b.append(note(res.complete.yaku.length ? 'ツモなら ' + res.complete.yaku.join('・') + '  ' + (res.complete.ykm ? '役満' : res.complete.han + '翻' + (res.complete.han < 5 ? res.complete.fu + '符' : '')) : '役がありません'));
+      if (res.waits.length) b.append(H3('待ち'), ...res.waits.map(w => line(w.tile, `残り最大${w.left}枚  ` + (w.ykm ? w.yaku.join('・') + '（役満）' : w.yaku.length ? `${w.yaku.join('・')}  ${w.han}翻${w.fu}符` : h.melds.length ? '役がないのでロンできない' : 'リーチすればあがれる'))));
+      if (res.discards.length && res.shanten >= 0) b.append(H3('切る牌の候補'), ...res.discards.map(d => line(d.tile, farText(d.shanten) + (d.count ? `。進む牌 ${d.kinds}種 ${d.count}枚` : ''))));
+      if (res.accepts.length) b.append(H3('引くと進む牌'), el('div', { className: 'tiles' }, res.accepts.map(t => tileEl(t, false))));
+      if (res.plan) b.append(H3('点数状況'), el('div', { style: 'font-weight:700', textContent: res.plan }), ...res.needs.map(note));
+      b.append(H3('向かえそうな役'), chips(['序盤の巡目', '中盤の巡目', '終盤の巡目'], turn, i => { turn = i; }));
+      if (!res.goals.length) b.append(note('近い役が見つかりません。まずは形をそろえましょう。'));
+      const look = x => `なりやすさ: ${x.easeText}\n完成すると ${x.labels.join('・')}  ${x.ykm ? '役満' : x.totalHan + '翻' + (x.totalHan < 5 ? x.fu + '符' : '')}（ロン ${x.ron}点）` + (sit && x.rankTsumo < 9 ? `\nあがると: ツモで${x.rankTsumo}位・ロンで${x.rankRon}位` + (x.rankDirect < x.rankRon ? `・上の人から直撃で${x.rankDirect}位` : '') + (x.more ? `。あと${x.more}翻（ドラや一発など）で順位が上がります` : '') : '');
+      res.goals.forEach(x => b.append(x.best ? el('div', { style: 'color:var(--led,#ffc857);font-weight:700;margin-top:10px', textContent: '★ おすすめ  ' + x.why }) : '', el('b', { style: 'color:#e0bc6c;display:block;margin-top:6px', textContent: `${x.name}（${x.han >= 13 ? '役満' : x.han + '翻'}）  ${x.need ? `あと${x.need}枚` : 'できています'}` }),
+        el('div', { style: 'white-space:pre-line;font-size:14px', textContent: look(x) }),
+        el('div', { className: 'ex' }, (x.example || []).map(p => el('div', { className: p.key ? 'key' : '' }, p.tiles.map((t, i) => { const e = tileEl(t, false); e.disabled = true; if (!p.have[i]) { e.classList.add('no'); e.setAttribute('aria-label', tileLabel(t) + '（これから）'); } return e; })))),
+        el('div', { className: 'note', style: 'white-space:pre-line', textContent: x.text + (x.want.length ? '\n欲しい牌: ' + x.want.map(tileLabel).join('・') : '') + (x.away.length ? '\n要らない牌の例: ' + x.away.map(tileLabel).join('・') : '') })));
+      if (res.goals.length) b.append(note('絵は、今の手から作る形の例です。薄い牌は、これから欲しい牌。下に線のある組は、その役の決め手です。'));
+      if (!h.melds.length) b.append(note('門前（鳴かない）のまま聴牌すれば、どの形でもリーチできます。'));
+      b.append(note('見えている牌からの目安です。なりやすさは大まかなもので、捨て牌や、ほかの人のリーチへの守りは考えていません。'));
+    }
+    const tiles = (l, max) => el('div', { className: 'tiles' }, l.map((t, i) => tileEl(t, false, () => open(tilePick(t, x => { if (x) l[i] = x; else l.splice(i, 1); })))), l.length < max ? chip('＋', false, () => open(tilePick(null, x => { if (x) l.push(x); }))) : null);
+    b.append(H3(`手牌（${h.tiles.length}枚。押すと直せます）`), tiles(h.tiles, 14));
+    b.append(H3('鳴き・カン'));
+    meldRows(b, h);
+    b.append(H3('ドラ表示牌'), tiles(h.dora, 5));
+    if (g) b.append(H3('あなたの席（点数状況を考えます）'), people(g, () => true, i => seat === i, i => { seat = i; }));
+    else b.append(H3('場の風'), chips(['東', '南', '西', '北'], round, i => { round = i; }), H3('自分の風'), chips(['東', '南', '西', '北'], wind, i => { wind = i; }));
+    f.append(button('閉じる', '', close), button('もう一度撮る', 'gold', () => { close(); open(hintCam()); }));
   }, { keep: true });
   return s;
 }
@@ -1679,7 +1911,7 @@ function menuSheet() {
     b.append(row('履歴とグラフ', '', () => open(historySheet())), row('サイコロ', '', () => open(diceSheet())), row('点数早見表', '', () => open(tableSheet())));
     if (g.rules.chipPt > 0) b.append(row('チップ', '', () => open(chipSheet())));
     b.append(row('点数・場を手直しする', '', () => open(adjustSheet())), row('今のルール', g.rules.name, () => open(simple(g.rules.name, x => x.append(el('div', { className: 'box', textContent: ruleText(g.rules) }), note('対局中のルールは変えられません。'))))),
-      row('これまでの成績', '', () => open(totalsSheet())), row('表示（この端末だけ）', '', () => open(viewSheet())), row('役の一覧と例', '', () => open(bookSheet())), '',
+      row('これまでの成績', '', () => open(totalsSheet())), row('表示（この端末だけ）', '', () => open(viewSheet())), row('役の一覧と例', '', () => open(bookSheet())), G().rules.advice ? row('役のヒント（初心者向け）', '', () => open(hintCam())) : '',
       row('ここで終局にする', '', () => open(confirmSheet('終局', '今の点数で精算します。', '終局にする', () => act(ev('end'))))),
       row('この対局をやめる（記録しない）', '', () => open(confirmSheet('対局をやめる', 'この対局の記録を消して、最初の画面に戻ります。\n全員の画面が戻り、元に戻せません。', '記録せずにやめる', () => send('discard')))));
   });
@@ -1919,6 +2151,7 @@ function ruleSheet(r0, done) {
     if (three) b.append(H3('3人麻雀のツモ'), chips(SAN, r.sanmaTsumo, k => { r.sanmaTsumo = k; }));
     b.append(H3('点数'));
     yes('切り上げ満貫（30符4翻・60符3翻）', 'kiriage');
+    yes('対局中に「役のヒント」を使える（初心者向け）', 'advice');
     yes('喰いタン（鳴いた断么九）', 'kuitan');
     b.append(row('ローカル役', r.local && r.local.length ? r.local.length + '個  ›' : 'なし', () => open(localSheet(r))));
     yes('ダブル役満（四暗刻単騎・国士13面・純正九蓮・大四喜）', 'doubleYakuman');
@@ -1962,6 +2195,44 @@ if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
 // 二本指の拡大や二度押しの拡大で、配置がずれないようにする
 document.addEventListener('gesturestart', e => e.preventDefault());
+// ───────────── カメラと役のヒントの部品（最初に使うときに受け取り、端末に控える。写真はどこにも送らない）
+const PARTS = {"hint.js": ["hint-e8b3f7c396ba.js", "e8b3f7c396ba5a14857cb332fe243885f6cdfa27d01e274b1095a1f94babca5c"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"]}; // 名前 → [ファイル名, 中身の SHA-256]
+async function partGood(b, sha) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), v => v.toString(16).padStart(2, '0')).join('') === sha;
+}
+async function partGet(n) {
+  const [file, sha] = PARTS[n], url = new URL('../parts/' + file, location.href.split('#')[0]).href;
+  let store = null;
+  try {
+    store = await caches.open('mj-parts');
+    const kept = await store.match(url);
+    if (kept) {
+      const b = await kept.arrayBuffer();
+      if (await partGood(b, sha)) return b;
+      await store.delete(url);
+    }
+  } catch (e) { /* 控えられない設定でも、そのつど受け取れば使える */ }
+  const c = new AbortController(), timer = setTimeout(() => c.abort(), 120000);
+  let b;
+  try {
+    const r = await fetch(url, { signal: c.signal, credentials: 'omit' });
+    if (!r.ok) throw new Error(r.status);
+    b = await r.arrayBuffer();
+  } catch (e) { throw new Error('電波を確かめて、もう一度開いてください'); } finally { clearTimeout(timer); }
+  if (!await partGood(b, sha)) throw new Error('受け取った内容が壊れています。もう一度開いてください');
+  if (store) try {
+    await store.put(url, new Response(b.slice(0), { headers: { 'Content-Type': 'application/octet-stream' } }));
+    // 前の版の部品は消す
+    const now = Object.values(PARTS).map(x => '/' + x[0]);
+    for (const r of await store.keys()) if (!now.some(x => r.url.endsWith(x))) await store.delete(r);
+  } catch (e) { /* 控えられない */ }
+  return b;
+}
+/** 写した絵から牌を読む（この端末の中だけ）。 */
+async function camRead(cv) {
+  const call = await hint(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
+  return JSON.parse(await call({ op: 'read', a: d.data.buffer, w: cv.width, h: cv.height }, [d.data.buffer]));
+}
 // ───────────── 参加する人の画面（build_app.py が index.html のプログラムに足す）
 function joinMessage(...kids) { stage.replaceChildren(el('div', { className: 'home' }, el('div', { role: 'status' }, el('h1', { textContent: '麻雀点数管理' }), ...kids))); }
 let guest = null, heard = '';
