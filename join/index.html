@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-2O+MM+0++Fkmjc9vh6G1MkOpRDiDadRSRgHbpddN9Js='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-RMB7E9S4Ge7GOslwT8xHeTmmPlozkd/aiadrdFtHAYk='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -2095,10 +2095,92 @@ const LEN = ['東風', '半荘', '一荘'], LENV = [1, 2, 4], REN = ['連荘な�
 function ruleText(r) {
   return `${LEN[LENV.indexOf(r.length)] || '半荘'}・${r.startPoints}点持ち${r.returnPoints}点返し\nウマ ${r.uma.map(v => v > 0 ? '+' + v : v).join(' / ')}\n${REN[r.renchan]}・飛び${TOBI[r.tobi]}・${RON[r.ronMode]}` + (r.players === 3 ? '・' + SAN[r.sanmaTsumo] : '') + (r.extension ? '・延長あり' : '') + (r.kiriage ? '・切り上げ満貫' : '');
 }
+// 保存したルールを消す・名前を変えるのは、記録の持ち主だけ（Web アプリでは true に差し替える）
+const OWNER = false;
+const copyRules = r => JSON.parse(JSON.stringify(r));
+const presetsOf = n => S.setup.presets.filter(p => p.players === n);
+const presetOf = r => S.setup.presets.find(p => p.players === r.players && p.name === r.name);
+/** 標準のルール（つないだ相手が古い版なら、ない）。 */
+const stdRules = n => S.setup[n === 3 ? 'd3' : 'd4'];
+/** 名前のほかが同じか。 */
+function sameRules(a, b) {
+  const key = r => JSON.stringify(Object.keys(r).filter(k => k !== 'name').sort().map(k => [k, k === 'local' ? (r[k] || []).slice().sort() : r[k]]));
+  return key(a) === key(b);
+}
+/** 保存したもの（なければ標準）から変えてあるか。 */
+function rulesChanged(r) {
+  const b = presetOf(r) || (stdRules(r.players) && stdRules(r.players).name === r.name ? stdRules(r.players) : null);
+  return !!b && !sameRules(r, b);
+}
+async function savePreset(r, name, done) {
+  const c = copyRules(r);
+  c.name = name;
+  if (!await send('preset', { rules: c })) return false;
+  toast(`「${name}」を保存しました`);
+  if (done) done(name);
+  refresh();
+  return true;
+}
+/** 名前を付けて保存する。 */
+function saveAsSheet(r, done) {
+  const std = stdRules(r.players);
+  return textSheet('ルールの名前', std && std.name === r.name ? '' : r.name, [], name => {
+    const old = presetOf({ players: r.players, name }), go = () => savePreset(r, name, done);
+    if (old && !sameRules(old, r)) open(confirmSheet('上書きする', `「${name}」は、もう保存してあります。\n今の内容に置き換えますか？`, '上書きする', go));
+    else go();
+  });
+}
+/** 保存のボタン。変えたときだけ上書きを、保存していないときは名前を付けて保存を出す。 */
+function saveRows(b, r, always) {
+  const p = presetOf(r), done = name => { r.name = name; };
+  if (p && !sameRules(p, r)) b.append(row(`「${p.name}」に上書き保存`, '', () => open(confirmSheet('上書きする', `保存した「${p.name}」を、今の内容に置き換えます。`, '上書きする', () => savePreset(r, p.name, done)))));
+  if (always || (p ? !sameRules(p, r) : !stdRules(r.players) || !sameRules(stdRules(r.players), r))) b.append(row('名前を付けて保存', '', () => open(saveAsSheet(r, done))));
+}
+/** 保存したルールの一覧。use があれば、選んだものを使える。 */
+function presetsSheet(n, use, changed) {
+  const s = simple('保存したルール', (b, f) => {
+    f.append(button('閉じる', 'gold', close));
+    b.append(chips(['4人麻雀', '3人麻雀'], n === 4 ? 0 : 1, k => { n = k ? 3 : 4; }));
+    const l = presetsOf(n);
+    if (!l.length) b.append(note('保存したルールは、まだありません。'));
+    l.forEach(p => b.append(row(p.name, '', () => open(presetSheet(p.players, p.name, use, changed))), note(ruleText(p))));
+    b.append(row('新しく作る', '標準から', () => open(textSheet('ルールの名前', '', [], v => {
+      if (presetOf({ players: n, name: v })) return toast('同じ名前のルールがあります');
+      open(ruleSheet(Object.assign(copyRules(stdRules(n)), { name: v }), r => savePreset(r, v), '保存する'));
+    }))));
+  }, { keep: true });
+  return s;
+}
+function presetSheet(n, name, use, changed) {
+  const get = () => presetOf({ players: n, name });
+  const s = simple('保存したルール', (b, f) => {
+    const p = get();
+    if (!p) { b.append(note('このルールは、もうありません。')); f.append(button('閉じる', 'gold', close)); return; }
+    b.append(H3(p.name), el('div', { className: 'box', textContent: ruleText(p) }),
+      row('内容を変える', '', () => open(ruleSheet(p, r => savePreset(r, name, () => { if (changed) changed(p, r); }), '保存する'))),
+      row('名前を変える', '', () => open(textSheet('ルールの名前', name, [], async v => {
+        if (v === name || !await send('presetname', { players: n, name, to: v })) return;
+        const old = name;
+        name = v;
+        toast(`「${v}」に変えました`);
+        if (changed) changed(Object.assign(copyRules(p), { name: old }), get());
+        refresh();
+      }))),
+      row('消す', '', () => open(confirmSheet('ルールを消す', `保存したルール「${name}」を消します。元に戻せません。\nこれまでの対局と成績は変わりません。`, '消す', async () => {
+        if (!await send('presetdrop', { players: n, name })) return;
+        toast(`「${name}」を消しました`);
+        sheets = sheets.filter(x => x !== s);
+        render();
+      }))));
+    if (use) f.append(button('閉じる', '', close), button('このルールを使う', 'gold', () => use(p)));
+    else f.append(button('閉じる', 'gold', close));
+  }, { keep: true });
+  return s;
+}
 function setupSheet(n0) {
   let n = n0, rules = null;
   const names = S.setup.names.slice();
-  return simple('対局の準備', (b, f) => {
+  const s = simple('対局の準備', (b, f) => {
     if (G()) { b.append(note('ほかの人が対局を始めました。')); f.append(button('閉じる', 'gold', closeAll)); return; }
     if (!rules) rules = JSON.parse(JSON.stringify(n === 4 ? S.setup.r4 : S.setup.r3));
     b.append(chips(['4人麻雀', '3人麻雀'], n === 4 ? 0 : 1, k => { const v = k ? 3 : 4; if (v !== n) { n = v; rules = null; } }), H3('席（東が起家）'));
@@ -2111,17 +2193,27 @@ function setupSheet(n0) {
       for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
       refresh();
     }), button('1つずつ回す', '', () => { const x = names.slice(0, n); x.push(x.shift()); x.forEach((v, i) => { names[i] = v; }); refresh(); })), H3('ルール'));
-    const ps = S.setup.presets.filter(p => p.players === n);
-    if (ps.length) b.append(chips(ps.map(p => p.name), ps.findIndex(p => p.name === rules.name), k => { rules = JSON.parse(JSON.stringify(ps[k])); }));
-    b.append(el('div', { className: 'box', textContent: ruleText(rules) }), row('ルールを変える', rules.name, () => open(ruleSheet(rules, r => { rules = r; }))));
+    const std = stdRules(n), ps = presetsOf(n), all = (std ? [std] : []).concat(ps);
+    const on = rulesChanged(rules) ? -1 : all.lastIndexOf(presetOf(rules) || (std && std.name === rules.name ? std : null));
+    b.append(chips(all.map(p => p === std ? '標準' : p.name), on, k => { rules = copyRules(all[k]); }),
+      el('div', { className: 'box', textContent: ruleText(rules) }), row('ルールを変える', rules.name + (rulesChanged(rules) ? '（変更あり）' : ''), () => open(ruleSheet(rules, r => { rules = r; }))));
+    saveRows(b, rules, false);
+    if (OWNER) b.append(row('保存したルール', ps.length + '個  ›', () => open(presetsSheet(n, p => {
+      n = p.players;
+      rules = copyRules(p);
+      sheets = sheets.slice(0, sheets.indexOf(s) + 1);
+      render();
+    }, (old, now) => { if (rules && rules.players === old.players && rules.name === old.name && sameRules(rules, old)) rules = copyRules(now); }))));
     f.append(button('対局を始める', 'gold', async () => {
       const nm = names.slice(0, n);
       if (new Set(nm).size < n) return toast('同じ名前の人がいます。別の名前にしてください');
       if (await send('start', { names: nm, rules })) { sheets = sheets.filter(x => x.back); render(); }
     }));
   }, { keep: true });
+  return s;
 }
-function ruleSheet(r0, done) {
+/** label があるときは、保存したルールの内容を変えている（保存のボタンは出さない）。 */
+function ruleSheet(r0, done, label) {
   let r = JSON.parse(JSON.stringify(r0));
   const three = r.players === 3;
   const s = simple(`ルール（${r.players}人）`, (b, f) => {
@@ -2167,11 +2259,18 @@ function ruleSheet(r0, done) {
     b.append(H3('精算'), chips(RND, r.rounding, k => { r.rounding = k; }),
       row('同点のとき', r.tieSplit ? '順位点を分ける' : '起家に近い人が上', () => { r.tieSplit = !r.tieSplit; refresh(); }), row('残った供託', r.sticksToTop ? '1位がもらう' : 'だれももらわない', () => { r.sticksToTop = !r.sticksToTop; refresh(); }));
     num('チップ1枚（0なら使わない）', r.chipPt, 'ポイント', false, v => { r.chipPt = Math.min(v, 100000); });
-    b.append(H3('ルールの保存'), row('名前を付けて保存', r.name, () => open(textSheet('ルールの名前', r.name, [], async v => {
-      r.name = v;
-      if (await send('preset', { rules: r })) toast(`「${v}」を保存しました`);
+    if (!label) { b.append(H3('ルールの保存')); saveRows(b, r, true); }
+    if (stdRules(r.players)) b.append(row('標準に戻す', '', () => open(confirmSheet('標準に戻す', 'この画面の内容を、標準のルールに戻します。', '戻す', () => {
+      r = Object.assign(copyRules(stdRules(r.players)), label ? { name: r.name } : null);
+      refresh();
     }))));
-    f.append(button('やめる', '', close), button('このルールにする', 'gold', () => { sheets.pop(); done(r); render(); }));
+    f.append(button('やめる', '', close), button(label || 'このルールにする', 'gold', async () => {
+      // 保存できなかったときは、変えた内容を残す
+      if (label) { if (await done(r)) { sheets = sheets.filter(x => x !== s); render(); } return; }
+      sheets.pop();
+      done(r);
+      render();
+    }));
   }, { keep: true });
   return s;
 }
