@@ -114,6 +114,8 @@
     return b;
   }
 
+  const notesOf = b => Array.isArray(b.notes) ? b.notes : [];
+
   // ───────────── 動かす
   let running = false;
   function script(code) {
@@ -128,6 +130,7 @@
   async function run(b, m) {
     running = true;
     window.MJ_VERSION = `${b.version}（${m.ver}）`;
+    window.MJ_NEWS = { now: b.version, notes: notesOf(b), next: null };
     // iPhone の Safari で使っているときだけ、ホーム画面への引き継ぎを出せる
     window.MJ_SHELL = { forget, home: safari && await get('text').catch(() => null) ? () => { sessionStorage.setItem('mj.home', '1'); location.reload(); } : null };
     const css = document.getElementById('gate-css');
@@ -149,8 +152,13 @@
       const m = await fetchManifest();
       if (m.ver <= cur.m.ver) return;
       try {
-        await install(m, key);
+        const b = await install(m, key);
         cur.m = m; // 同じ版を何度も受け取らない
+        // キーの入れ替えだけのときは、知らせない
+        if (window.MJ_NEWS && b.version !== window.MJ_NEWS.now) {
+          window.MJ_NEWS.next = { v: b.version, notes: notesOf(b) };
+          dispatchEvent(new Event('mj-news'));
+        }
       } catch (e) {
         // 正しい形の封筒の中に自分のものがないときだけ、止められたとみなす
         if (e.kind === 'closed') { await set({ cur: undefined, revoked: m.ver }); cur.m = m; }
@@ -414,7 +422,7 @@
       if (b) {
         await run(b, cur.m);
         update(key, cur);
-        document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 6 * 3600e3) update(key, cur); });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 3600e3) update(key, cur); });
         return;
       }
     }

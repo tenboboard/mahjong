@@ -1,6 +1,6 @@
 // 電波がなくても、入り口の画面を開けるようにする。本体（暗号化済み）とキーは loader.js が IndexedDB に持つ。
 'use strict';
-const CACHE = 'mj-shell-82e168c4bbd0a94b', FILES = {"icon-512.png": "sha256-omT715TouT+k8nJxdRECcsfACVoE+4FCx5QJzZ7EPv8=", "icon.png": "sha256-EuWdouS5n7KGmT0/gk90F5gu9RZZPzAWGMgShkB6GWw=", "index.html": "sha256-I7bAf4POJ9214gi0NjSxjtONex0gRTP/zRvRfiOOmfI=", "loader.js": "sha256-zQz1QSHNOoeSaybwPq1dVbopRsgi9sMOwz5dBPNuVDg=", "manifest.webmanifest": "sha256-u/92DUBHrOFSyxvffsIR5JbRFyJn9nkX4PnKPBp59m4="}; // 名前 → 中身の SHA-256
+const CACHE = 'mj-shell-6067acd94bb0ccb5', FILES = {"icon-512.png": "sha256-omT715TouT+k8nJxdRECcsfACVoE+4FCx5QJzZ7EPv8=", "icon.png": "sha256-EuWdouS5n7KGmT0/gk90F5gu9RZZPzAWGMgShkB6GWw=", "index.html": "sha256-I7bAf4POJ9214gi0NjSxjtONex0gRTP/zRvRfiOOmfI=", "loader.js": "sha256-XCpTH+qCsTV2CMuiXsIHvXG/9wKp8DjlSgBc5PTRreg=", "manifest.webmanifest": "sha256-u/92DUBHrOFSyxvffsIR5JbRFyJn9nkX4PnKPBp59m4="}; // 名前 → 中身の SHA-256
 self.addEventListener('install', e => {
   // 全部を正しい中身で受け取れたときだけ、新しい入り口に替わる（途中の控えに残った古い物を混ぜない）
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(Object.keys(FILES).map(async f => {
