@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-9zOMRMumXrZvNnphdL8hvfTm38Xx9syKkA6eDFvkSBs=' 'sha256-Hhohum1CM8GXA1IF8ZEaDcu+DKNzbOPFKexND1E83Vs='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-m9e85XV3TE0lykjrgRivN9LeqIkSJlb3z82F9YTRavw=' 'sha256-RXa2QB2Dz7OPqbE++FQVoYaVjwaVJCT2cgLMyeSGmvY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1584,7 +1584,7 @@ function bookSheet() {
     const r = G() ? G().rules : S.setup.players === 3 ? S.setup.r3 : S.setup.r4, use = r.local || [], dbl = y => y.name === 'ダブル立直';
     if (tab === 4) b.append(note('使うローカル役は、ルールの「ローカル役」で選びます。' + (G() ? '今の対局' : '今のルール') + 'で使うものに ● を付けています。'));
     BOOK.filter(y => tab === 4 ? y.local : !y.local && (tab === 3 ? y.yakuman : !y.yakuman && (tab === 0 ? y.closed === 1 || dbl(y) : tab === 1 ? y.closed === 2 && !dbl(y) : y.closed >= 3))).forEach(y =>
-      b.append(el('b', { style: 'color:#e0bc6c;display:block;margin-top:10px', textContent: (tab === 4 ? use.includes(y.name) ? '● ' : '○ ' : '') + y.name + '  ' + y.value }), bookEx(y), note(y.text)));
+      b.append(el('b', { style: 'color:#e0bc6c;display:block;margin-top:10px', textContent: (tab === 4 ? use.includes(y.name) ? '● ' : '○ ' : '') + y.name + '  ' + y.value }), bookEx(y), note(y.text), y.local ? '' : el('div', { className: 'chips' }, chip('説明を見る ›', false, () => guideOpen(y.name)))));
   }, { keep: true });
   return s;
 }
@@ -1606,10 +1606,38 @@ function localSheet(r) {
 
 // ───────────── 役のヒント（写真も手牌も、この端末の外に出さない）
 let hintWorker = null;
+/** はじめての麻雀（3Dの説明）。yaku があれば、その役の説明から。部品は、初めて開くときに受け取る。 */
+let guideBusy = false;
+async function guideOpen(yaku) {
+  if (guideBusy) return;
+  guideBusy = true;
+  try {
+    if (!window.MJGuide) {
+      toast('準備しています…（最初だけ、約1.3MB を受け取ります）');
+      const code = await partGet('guide.js'), s = document.createElement('script');
+      if (OWNER) {
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        await new Promise((ok, ng) => { s.onload = ok; s.onerror = () => ng(new Error('説明を開けませんでした')); s.src = url; document.head.append(s); });
+        URL.revokeObjectURL(url);
+      } else {
+        // 参加ページは、CSP にハッシュを書いたプログラムだけを動かせる
+        s.textContent = new TextDecoder().decode(code);
+        document.head.append(s);
+      }
+      if (!window.MJGuide) throw new Error('説明を開けませんでした');
+    }
+    const pad = () => {
+      const c = getComputedStyle(app), v = k => parseFloat(c[k]) || 0;
+      return `${v('paddingTop') + (cut.top ? cut.h : 0)}px ${v('paddingRight')}px ${v('paddingBottom') + (cut.top ? 0 : cut.h)}px ${v('paddingLeft')}px`;
+    };
+    // 対局の文字入力などが下に残らないようにする
+    if (document.activeElement) document.activeElement.blur();
+    MJGuide.open({ yaku, get: k => mem.get('guide.' + k, null), set: (k, v) => mem.set('guide.' + k, v), padding: pad });
+  } catch (e) { toast(e.message || '説明を開けませんでした'); } finally { guideBusy = false; }
+}
 /** 部品を読み込んで、別のスレッドで動かす。 */
 async function hintStart() {
-  const get = partGet;
-  const [js, d, t] = await Promise.all(['hint.js', 'detect.mjn', 'tile.mjn'].map(get));
+  const [js, d, t] = await Promise.all(['hint.js', 'detect.mjn', 'tile.mjn'].map(partGet));
   const code = `self.exports = {}; self.module = { exports: self.exports };\n${new TextDecoder().decode(js)}\n;const H = self.module.exports.read ? self.module.exports : self.exports.read ? self.exports : self;
     onmessage = e => { const m = e.data; try { postMessage({ id: m.id, r: m.op === 'init' ? (H.init(new Int8Array(m.a), new Int8Array(m.b)), '1') : m.op === 'read' ? H.read(new Int8Array(m.a), m.w, m.h) : H.advise(m.t) }); } catch (x) { postMessage({ id: m.id, e: String(x && x.message || x) }); } };`;
   const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = new Worker(url), waits = new Map();
@@ -2352,7 +2380,7 @@ if (window.ResizeObserver) {
 // 二本指の拡大や二度押しの拡大で、配置がずれないようにする
 document.addEventListener('gesturestart', e => e.preventDefault());
 // ───────────── カメラと役のヒントの部品（最初に使うときに受け取り、端末に控える。写真はどこにも送らない）
-const PARTS = {"guide.js": ["guide-1e1a21ba6d42.js", "1e1a21ba6d4233c197035205f1911a0dcbbe0ca3736ce3c529ec4d0f513cdd5b"], "hint.js": ["hint-e8b3f7c396ba.js", "e8b3f7c396ba5a14857cb332fe243885f6cdfa27d01e274b1095a1f94babca5c"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"]}; // 名前 → [ファイル名, 中身の SHA-256]
+const PARTS = {"guide.js": ["guide-4576b6401d83.js", "4576b6401d83cfb38fa9b13ef85415a186958f06952424f67202ccc9e4869af6"], "hint.js": ["hint-e8b3f7c396ba.js", "e8b3f7c396ba5a14857cb332fe243885f6cdfa27d01e274b1095a1f94babca5c"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"]}; // 名前 → [ファイル名, 中身の SHA-256]
 async function partGood(b, sha) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), v => v.toString(16).padStart(2, '0')).join('') === sha;
 }
@@ -2383,35 +2411,6 @@ async function partGet(n) {
     for (const r of await store.keys()) if (!now.some(x => r.url.endsWith(x))) await store.delete(r);
   } catch (e) { /* 控えられない */ }
   return b;
-}
-/** はじめての麻雀（3Dの説明）。部品は、初めて開くときに受け取る。 */
-let guideBusy = false;
-async function guideOpen() {
-  if (guideBusy) return;
-  guideBusy = true;
-  try {
-    if (!window.MJGuide) {
-      toast('準備しています…（最初だけ、約1.3MB を受け取ります）');
-      const code = await partGet('guide.js'), s = document.createElement('script');
-      if (OWNER) {
-        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-        await new Promise((ok, ng) => { s.onload = ok; s.onerror = () => ng(new Error('説明を開けませんでした')); s.src = url; document.head.append(s); });
-        URL.revokeObjectURL(url);
-      } else {
-        // 参加ページは、CSP にハッシュを書いたプログラムだけを動かせる
-        s.textContent = new TextDecoder().decode(code);
-        document.head.append(s);
-      }
-      if (!window.MJGuide) throw new Error('説明を開けませんでした');
-    }
-    const pad = () => {
-      const c = getComputedStyle(app), v = k => parseFloat(c[k]) || 0;
-      return `${v('paddingTop') + (cut.top ? cut.h : 0)}px ${v('paddingRight')}px ${v('paddingBottom') + (cut.top ? 0 : cut.h)}px ${v('paddingLeft')}px`;
-    };
-    // 対局の文字入力などが下に残らないようにする
-    if (document.activeElement) document.activeElement.blur();
-    MJGuide.open({ get: k => mem.get('guide.' + k, null), set: (k, v) => mem.set('guide.' + k, v), padding: pad });
-  } catch (e) { toast(e.message || '説明を開けませんでした'); } finally { guideBusy = false; }
 }
 /** 写した絵から牌を読む（この端末の中だけ）。 */
 async function camRead(cv) {
