@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-m9e85XV3TE0lykjrgRivN9LeqIkSJlb3z82F9YTRavw=' 'sha256-RXa2QB2Dz7OPqbE++FQVoYaVjwaVJCT2cgLMyeSGmvY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-ptrVZQ9Uqtvgox7CSLtuQTcBNg9UDTqg4xZgWhkfLCY=' 'sha256-RXa2QB2Dz7OPqbE++FQVoYaVjwaVJCT2cgLMyeSGmvY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -50,6 +50,7 @@ html.land #app{padding-top:max(14px,env(safe-area-inset-top));padding-left:max(7
 .rule{height:1px;margin:0 14px;background:linear-gradient(90deg,var(--gold),rgba(224,188,108,.06));flex:none}
 .body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 14px 14px;display:flex;flex-direction:column;gap:6px}
 .body>*{flex:none}
+.fixed{flex:none;padding:6px 14px}.fixed:empty{display:none}@media (max-width:420px){.fixed{padding:6px 10px}.fixed .chips{gap:4px}.fixed .chip{padding-left:9px;padding-right:9px;font-size:13px}}
 .foot{display:flex;gap:8px;padding:6px 10px 8px;flex:none}
 .foot:empty{display:none}
 .foot .btn{flex:1}.foot .btn.gold,.foot .btn.red{flex:1.6}
@@ -1203,10 +1204,10 @@ function renderSheet() {
   }
   if (shownSheet !== s || !host) {
     if (host) host.remove();
-    const title = el('h2'), body = el('div', { className: 'body' }), foot = el('div', { className: 'foot' });
+    const title = el('h2'), fixed = el('div', { className: 'fixed' }), body = el('div', { className: 'body' }), foot = el('div', { className: 'foot' });
     const x = el('button', { className: 'x', type: 'button', textContent: '✕', 'aria-label': '閉じる', onclick: back });
-    host = el('div', { className: 'sheet' }, el('div', { className: 'panel', role: 'dialog' }, el('div', { className: 'head' }, title, x), el('div', { className: 'rule' }), body, foot));
-    Object.assign(host, { _t: title, _b: body, _f: foot });
+    host = el('div', { className: 'sheet' }, el('div', { className: 'panel', role: 'dialog' }, el('div', { className: 'head' }, title, x), el('div', { className: 'rule' }), fixed, body, foot));
+    Object.assign(host, { _t: title, _h: fixed, _b: body, _f: foot });
     shownSheet = s;
     s._built = false;
     app.append(host);
@@ -1216,8 +1217,9 @@ function renderSheet() {
   const y = s.top ? 0 : host._b.scrollTop;
   s.top = false;
   host._t.textContent = s.title();
-  const b = document.createDocumentFragment(), f = document.createDocumentFragment();
-  s.build(b, f);
+  const b = document.createDocumentFragment(), f = document.createDocumentFragment(), h = document.createDocumentFragment();
+  s.build(b, f, h); // h: 一覧を動かしても上に残すもの
+  host._h.replaceChildren(h);
   host._b.replaceChildren(b);
   host._f.replaceChildren(f);
   host._b.scrollTop = y;
@@ -1577,10 +1579,10 @@ function withBook(b, s) {
 }
 function bookSheet() {
   let tab = 0;
-  const s = simple('役の一覧と例', (b, f) => {
+  const s = simple('役の一覧と例', (b, f, h) => {
     f.append(button('閉じる', '', close));
     if (!withBook(b, s)) return;
-    b.append(chips(['1翻', '2翻', '3翻以上', '役満', 'ローカル役'], tab, i => { tab = i; b.scrollTop = 0; }));
+    h.append(chips(['1翻', '2翻', '3翻以上', '役満', 'ローカル役'], tab, i => { tab = i; s.top = true; }));
     const r = G() ? G().rules : S.setup.players === 3 ? S.setup.r3 : S.setup.r4, use = r.local || [], dbl = y => y.name === 'ダブル立直';
     if (tab === 4) b.append(note('使うローカル役は、ルールの「ローカル役」で選びます。' + (G() ? '今の対局' : '今のルール') + 'で使うものに ● を付けています。'));
     BOOK.filter(y => tab === 4 ? y.local : !y.local && (tab === 3 ? y.yakuman : !y.yakuman && (tab === 0 ? y.closed === 1 || dbl(y) : tab === 1 ? y.closed === 2 && !dbl(y) : y.closed >= 3))).forEach(y =>
@@ -2340,6 +2342,7 @@ let lastSize = '';
 function fillScreen() {
   if (navigator.standalone !== true) return;
   const e = document.documentElement, W = innerWidth, H = innerHeight, a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
+  if (H < 120 || W < 120) return; // 折りたたみの途中の、あてにならない値
   const probe = el('div', { style: 'position:absolute;top:0;width:0;height:100lvh;visibility:hidden' });
   document.body.append(probe);
   const lvh = Math.round(probe.getBoundingClientRect().height);
@@ -2353,10 +2356,20 @@ function fillScreen() {
   e.classList.toggle('land', W > H && side >= 40 && side <= 130);
   if (scrollX || scrollY) window.scrollTo(0, 0);
 }
+/**
+ * 使える高さ。iPhone Duo を開閉すると、0 や前の画面の高さが届き、そのあと知らせが来ないことがある。
+ * 背景（画面いっぱい）の高さと比べて、ありえない値は使わない。大きく縮むのは、キーボードが出る入力中だけ。
+ */
+function roomHeight() {
+  const v = window.visualViewport, full = $('#bg').getBoundingClientRect().height, a = document.activeElement;
+  const h = Math.min(v ? v.height * (v.scale || 1) : innerHeight, innerHeight), typing = !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName);
+  if (full < 120) return Math.max(h, full);
+  return Math.min(full, typing ? h < 80 ? full : h : full - h > 135 ? full : h);
+}
 function resize() {
   fillScreen();
-  const v = window.visualViewport, h = v ? v.height * (v.scale || 1) : innerHeight;
-  app.style.height = Math.round(Math.min(h, innerHeight)) + 'px';
+  const v = window.visualViewport;
+  app.style.height = Math.round(roomHeight()) + 'px';
   if (v && v.offsetTop > 0 && document.activeElement && document.activeElement.tagName === 'INPUT') window.scrollTo(0, 0);
   cut = cutout();
   app.classList.toggle('cut', !!cut.h);
@@ -2369,11 +2382,28 @@ function resize() {
   if (G()) layout(); else buildHome();
   if (host) insetSheet();
 }
-addEventListener('resize', resize);
-addEventListener('orientationchange', () => setTimeout(resize, 250));
-if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+/** 知らせが届いた時点では値がまだ古いことがあるので、落ち着くまで何度か測り直す。 */
+let settling = [];
+function settle() {
+  resize();
+  settling.forEach(clearTimeout);
+  settling = [60, 250, 600, 1200, 2500].map(t => setTimeout(resize, t));
+}
+addEventListener('resize', settle);
+for (const n of ['orientationchange', 'pageshow', 'focus']) addEventListener(n, settle);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) settle(); });
+if (window.visualViewport) visualViewport.addEventListener('resize', settle);
+// 知らせがまったく来ないことに備える
+let lastRoom = '';
+setInterval(() => {
+  if (document.hidden) return;
+  const v = window.visualViewport, b = $('#bg').getBoundingClientRect(), k = [innerWidth, innerHeight, v && v.height, v && v.scale, b.width, b.height, screen.width, screen.height].map(Math.round).join();
+  if (k === lastRoom) return;
+  lastRoom = k;
+  resize();
+}, 1000);
 if (window.ResizeObserver) {
-  const o = new ResizeObserver(resize);
+  const o = new ResizeObserver(() => requestAnimationFrame(resize));
   o.observe(stage);
   o.observe($('#bg'));
 }
