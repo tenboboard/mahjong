@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-p/YiC+tf2iy/CKcpFlGG/feC3ipba/ZXnKqOFW8ogI4=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-I5iuKyF1MvJw1BwJQZA93khD3Yw51x/7Vl1excbNlPo=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1163,7 +1163,7 @@ function buildHome() {
   const cv = el('canvas');
   stage.replaceChildren(el('div', { className: 'home' }, el('div', null, cv, el('h1', { textContent: '麻雀点数管理' }),
     el('div', { className: 'two' }, button('4人で打つ', 'gold', () => open(setupSheet(4))), button('3人で打つ', 'gold', () => open(setupSheet(3)))),
-    el('div', { className: 'two' }, button('成績', '', () => open(totalsSheet())), button('早見表', '', () => open(tableSheet())), button('表示', '', () => open(viewSheet()))), el('div', { className: 'two' }, button('役のヒント（初心者向け）', '', () => open(hintCam())), button('役の一覧', '', () => open(bookSheet()))), el('div', { className: 'two' }, button('はじめての麻雀（説明）', '', () => guideOpen())),
+    el('div', { className: 'two' }, button('成績', '', () => open(totalsSheet())), button('早見表', '', () => open(tableSheet())), button('表示', '', () => open(viewSheet()))), el('div', { className: 'two' }, button('役のヒント（初心者向け）', '', () => open(hintCam())), button('役の一覧', '', () => open(bookSheet()))), el('div', { className: 'two' }, button('点数計算', '', () => open(calcCam())), button('はじめての麻雀（説明）', '', () => guideOpen())),
     el('p', { className: 'note', textContent: '共有に参加しています。ここでの操作は、全員の画面に反映されます。' }))));
   const [c, w, h] = fit(cv), th = Math.min(h * .86, w / 2.75), tw = th * .74;
   [0, 2, 1].forEach(i => {
@@ -1518,17 +1518,20 @@ function camSheet(w, st) {
   };
   return s;
 }
+/** 写真から牌を読む（小さくして、この端末の中で読む）。 */
+async function photoRead(im, x, y, cw, ch) {
+  const k = Math.min(1, 1800 / Math.max(cw, ch)), cv = el('canvas');
+  cv.width = Math.round(cw * k);
+  cv.height = Math.round(ch * k);
+  cv.getContext('2d', { willReadFrequently: true }).drawImage(im, x, y, cw, ch, 0, 0, cv.width, cv.height);
+  return await camRead(cv);
+}
 async function sendPhoto(w, st, im, x, y, cw, ch) {
   if (shooting) return;
   shooting = true;
   toast(hintWorker ? '写真を読んでいます…' : '準備しています…（最初だけ、約5MB を受け取ります）');
   try {
-    // 小さくして読む
-    const k = Math.min(1, 1800 / Math.max(cw, ch)), cv = el('canvas');
-    cv.width = Math.round(cw * k);
-    cv.height = Math.round(ch * k);
-    cv.getContext('2d').drawImage(im, x, y, cw, ch, 0, 0, cv.width, cv.height);
-    const r = await camRead(cv);
+    const r = await photoRead(im, x, y, cw, ch);
     if (!r.hand.length) toast(r.problem || '牌が見つかりませんでした');
     else if (G() && st.hand === G().log.length && shownSheet && shownSheet.title() === 'カメラで役を読む') {
       if (!YAKU) YAKU = await api('yaku');
@@ -1565,6 +1568,101 @@ function meldRows(b, h) {
     if (!type && (k >= 27 || k % 9 > 6)) return toast('その牌からは順子になりません');
     h.melds.push({ type, tiles: [t].concat((type > 1 ? [0, 0, 0] : [0, 0]).map((_, j) => tileName(type ? k : k + j + 1))) });
   }))))), note('チーは、いちばん小さい牌を選びます。'));
+}
+
+// ───────────── 点数計算（対局なし。風・リーチ・本場は画面で選ぶ）
+function calcCam() {
+  const own = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  const box = el('div'), v = el('video', { muted: true, playsInline: true });
+  v.setAttribute('playsinline', '');
+  let stream = null, state = own ? '' : 'no', asked = false, busy = false;
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const go = async (im, x, y, cw, ch) => {
+    if (busy) return;
+    busy = true;
+    toast(hintWorker ? '写真を読んでいます…' : '準備しています…（最初だけ、約5MB を受け取ります）');
+    try {
+      const r = await photoRead(im, x, y, cw, ch);
+      if (shownSheet !== s) return;
+      if (!r.hand.length) return toast(r.problem || '牌が見つかりませんでした');
+      const auto = !r.win ? '' : `あがり牌が${r.sideways ? '横向きなので「ロン」' : '手牌と同じ向きなので「ツモ」'}にしました。違えば押して変えてください。`;
+      close();
+      open(calcSheet({ tiles: r.hand, win: r.win, melds: r.melds, dora: r.dora, ura: [], tsumo: !r.sideways, nuki: 0 }, r.problem, auto));
+    } catch (e) { toast(e.message && e.status !== undefined ? e.message : hintWorker ? '写真を読めませんでした' : '読む部品を受け取れませんでした。電波を確かめて、もう一度お試しください'); } finally { busy = false; }
+  };
+  const s = {
+    title: () => '点数計算',
+    keep: true,
+    build(b, f) {
+      const live = state !== 'no';
+      if (live && !v.isConnected) box.prepend(v);
+      if (!live) v.remove();
+      guides(box, camWide || !live, !live);
+      b.append(box);
+      if (live && !asked) {
+        asked = true;
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false }).then(x => {
+          if (shownSheet !== s) return x.getTracks().forEach(t => t.stop());
+          stream = x;
+          v.srcObject = x;
+          v.play().catch(() => 0);
+          const t = setInterval(() => { if (!v.isConnected || shownSheet !== s) { stop(); clearInterval(t); } }, 700);
+        }).catch(() => { state = 'no'; if (shownSheet === s) refresh(); });
+      } else if (stream) v.play().catch(() => 0);
+      if (live) b.append(chips(['横長に撮る', '縦長に撮る'], camWide ? 0 : 1, i => { camWide = !i; }));
+      b.append(note(HOW));
+      if (live) b.append(row('スマホのカメラ・写真を使う', '', () => choosePhoto(im => go(im, 0, 0, im.width, im.height))));
+      b.append(row('撮らずに牌を入れる', '', () => { stop(); close(); open(calcSheet({ tiles: [], win: null, melds: [], dora: [], ura: [], tsumo: false, nuki: 0 })); }));
+      f.append(button('戻る', '', close), button(live ? '撮る' : '撮る・写真を選ぶ', 'gold', () => {
+        if (!live) return choosePhoto(im => go(im, 0, 0, im.width, im.height));
+        if (!stream || !v.videoWidth) return toast('カメラの準備ができていません');
+        const a = camWide ? 4 / 3 : 3 / 4, W = v.videoWidth, H = v.videoHeight, cw = Math.min(W, H * a), ch = cw / a;
+        go(v, (W - cw) / 2, (H - ch) / 2, cw, ch);
+      }));
+    }
+  };
+  return s;
+}
+function calcSheet(h, problem, auto) {
+  let res = null, sig = '', seq = 0, riichi = false, round = 0, honba = 0, players = G() ? G().n : S.setup.players === 3 ? 3 : 4, wind = 1;
+  const s = simple('点数計算', (b, f, top) => {
+    if (wind >= players) wind = 0;
+    const g = G(), rules = g && g.n === players ? g.rules : players === 3 ? S.setup.r3 : S.setup.r4;
+    if (!riichi) { h.ippatsu = false; h.doubleRiichi = false; h.ura = []; }
+    const q = Object.assign({ seatWind: wind, roundWind: round, riichi, honba, players }, h), now = JSON.stringify(q), empty = !h.win && !h.tiles.length;
+    if (now !== sig && !empty) {
+      sig = now;
+      res = null;
+      const n = ++seq;
+      (YAKU ? Promise.resolve() : api('yaku').then(y => { YAKU = y; })).then(() => api('calc', q)).then(r => r, e => ({ problem: e.message || '計算できませんでした' })).then(r => { if (n === seq) { res = r; if (shownSheet === s) refresh(); } });
+    }
+    const move = (t, i) => { if (i === 1) { if (h.win) h.tiles.push(h.win); h.win = t; } else [h.tiles, 0, h.dora, h.ura][i].push(t); };
+    const tiles = (l, max) => el('div', { className: 'tiles' }, l.map((t, i) => tileEl(t, false, () => open(tilePick(t, v => { if (v) l[i] = v; else l.splice(i, 1); }, d => { l.splice(i, 1); move(t, d); })))), l.length < max ? chip('＋', false, () => open(tilePick(null, v => { if (v) l.push(v); }))) : null);
+    if (problem) b.append(note(problem));
+    // 結果は上に残す（風や本場を選びながら見られる）
+    if (empty) top.append(note('牌を押して入れてください（手牌13枚から鳴いた分を引いた数と、あがり牌1枚）。'));
+    else if (!res) top.append(note('計算しています…'));
+    else if (res.problem) top.append(el('div', { className: 'note', style: 'color:#ff8a7a', textContent: res.problem }));
+    else top.append(el('div', { className: 'big', textContent: pickLabels({ names: res.yaku, open: res.open, dora: res.dora, aka: res.aka, ura: res.ura, nuki: res.nuki }).join('・') + '　' + (res.ykm ? (res.ykm > 1 ? res.ykm + '倍' : '') + '役満' : res.han + '翻' + (res.han < 5 ? res.fu + '符' : '') + (res.limit ? '　' + res.limit : '')) }),
+      el('div', { className: 'big', style: 'color:#e0bc6c;white-space:pre-line', textContent: (res.dealer ? '親の' : '子の') + (h.tsumo ? `ツモ　${res.pay}${res.dealer ? '' : '（子-親）'}\n合計 ${res.total}点` : `ロン　${res.total}点`) }),
+      honba ? note(honba + '本場の分を含みます。') : '');
+    b.append(note('牌を押すと、直したり移したりできます。'), H3(`手牌（${h.tiles.length}枚）`), tiles(h.tiles, 13), H3('あがり牌'),
+      el('div', { className: 'tiles' }, h.win ? tileEl(h.win, false, () => open(tilePick(h.win, v => { h.win = v; }, d => { if (d !== 1) { const t = h.win; h.win = null; move(t, d); } }))) : chip('＋', false, () => open(tilePick(null, v => { h.win = v; })))),
+      chips(['ロン', 'ツモ'], h.tsumo ? 1 : 0, i => { h.tsumo = i === 1; auto = ''; }), auto ? note(auto) : '', H3('鳴き・カン'));
+    meldRows(b, h);
+    b.append(H3('ドラ表示牌'), tiles(h.dora, 5));
+    if (riichi) b.append(H3('裏ドラ表示牌'), tiles(h.ura, 5));
+    b.append(H3('人数'), chips(['4人', '3人'], players === 3 ? 1 : 0, i => { players = i ? 3 : 4; }),
+      H3('場の風'), chips(['東', '南', '西', '北'], round, i => { round = i; }),
+      H3('自分の風（東が親）'), chips(['東', '南', '西', '北'].slice(0, players), wind, i => { wind = i; }),
+      H3('本場'), el('div', { className: 'chips' }, chip('－', false, () => { honba = Math.max(0, honba - 1); refresh(); }), el('b', { textContent: honba + '本場', style: 'align-self:center' }), chip('＋', false, () => { honba = Math.min(99, honba + 1); refresh(); })));
+    const flag = (t, k) => chip(t, !!h[k], () => { h[k] = !h[k]; refresh(); });
+    b.append(H3('状況'), el('div', { className: 'chips' }, chip('立直', riichi, () => { riichi = !riichi; refresh(); }), riichi ? flag('一発', 'ippatsu') : null, riichi ? flag('ダブル立直', 'doubleRiichi') : null, flag(h.tsumo ? '海底' : '河底', 'last'), h.tsumo ? flag('嶺上開花', 'rinshan') : flag('槍槓', 'chankan'),
+      h.tsumo && !h.melds.length && !riichi ? flag('天和・地和', 'first') : null, ...['燕返し', '槓振り', 'オープン立直', '人和', '八連荘', '石の上にも三年'].map(x => ((rules && rules.local) || []).includes(x) && (x === 'オープン立直' || x === '石の上にも三年' ? riichi : x === '人和' ? !h.tsumo && !riichi && !h.melds.length : x === '八連荘' || !h.tsumo) ? chip(x, (h.extra || []).includes(x), () => { const e = h.extra || []; h.extra = e.includes(x) ? e.filter(y => y !== x) : e.concat(x); refresh(); }) : null), players === 3 ? chip('北 ' + h.nuki, h.nuki > 0, () => { h.nuki = (h.nuki + 1) % 5; refresh(); }) : null));
+    b.append(note('ルールは' + (rules && rules.name ? '「' + rules.name + '」' : '今のルール') + '（切り上げ満貫・数え役満・ローカル役など）で計算します。供託（リーチ棒）は含みません。'));
+    f.append(button('閉じる', '', close), button('撮る', 'gold', () => { close(); open(calcCam()); }));
+  }, { keep: true });
+  return s;
 }
 
 // ───────────── 役の一覧と例
