@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-A0N356Y6OAALyqiajOalxq4po8gvAAMFQn9u54MbvfQ=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-Vy0RDazq3OyIV7/BzAMQp/KWhBbeYEcmi91IA5126/A=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1758,8 +1758,19 @@ async function hintRead(im, x, y, cw, ch) {
   c.drawImage(im, x, y, cw, ch, 0, 0, cv.width, cv.height);
   const d = c.getImageData(0, 0, cv.width, cv.height);
   const r = JSON.parse(await call({ op: 'read', a: d.data.buffer, w: cv.width, h: cv.height }, [d.data.buffer]));
+  const seen = { hand: r.hand.slice(), win: r.win, melds: r.melds };
   if (r.win) r.hand.push(r.win);
-  return { tiles: r.hand, melds: r.melds, dora: r.dora };
+  // 写った順の並び（seen）は、計算には渡さない（列挙しない）
+  return Object.defineProperty({ tiles: r.hand, melds: r.melds, dora: r.dora }, 'seen', { value: seen });
+}
+/** 読んだ手牌の絵。写った順に並べ、理牌されていなければ理牌後の並びも出す。 */
+function hintSeen(x) {
+  const rowOf = hand => el('div', { className: 'ex', style: 'margin:2px 0 6px' },
+    [hand, x.win ? [x.win] : [], ...x.melds.map(m => m.tiles)].filter(g => g.length).map(g => el('div', {}, g.map(t => { const e = tileEl(t, false); e.disabled = true; return e; }))));
+  const sorted = x.hand.slice().sort((a, b) => kindOf(a) - kindOf(b)), same = sorted.every((t, i) => kindOf(t) === kindOf(x.hand[i]));
+  const d = el('div', {}, el('div', { className: 'note', textContent: '読んだ手牌' }), rowOf(x.hand));
+  if (!same) d.append(el('div', { className: 'note', textContent: '理牌すると' }), rowOf(sorted));
+  return d;
 }
 async function hintAsk(h) {
   const call = await hint(), g = G(), rules = g ? g.rules : S.setup.players === 3 ? S.setup.r3 : S.setup.r4;
@@ -1769,7 +1780,7 @@ const farText = n => n < 0 ? 'あがっています' : n === 0 ? '聴牌です' 
 const tileLabel = t => t[1] === 'z' ? THONOR[t[0] - 1] : (t[0] === '0' ? '赤' : '') + TNUM[+t[0]] + { m: '萬', p: '筒', s: '索' }[t[1]];
 function hintCam() {
   const own = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
-  const box = el('div'), v = el('video', { muted: true, playsInline: true }), out = el('div', { className: 'box', style: 'white-space:pre-line;min-height:96px;font-weight:700', textContent: '手牌を写してください' });
+  const box = el('div'), v = el('video', { muted: true, playsInline: true }), seen = el('div'), out = el('div', { className: 'box', style: 'white-space:pre-line;min-height:96px;font-weight:700', textContent: '手牌を写してください' });
   v.setAttribute('playsinline', '');
   let stream = null, state = own ? '' : 'no', asked = false, live = false, busy = false, last = null, ready = false, failed = '';
   const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
@@ -1794,9 +1805,10 @@ function hintCam() {
           if (h.tiles.length) {
             const r = await hintAsk(h);
             if (!r.problem) last = h;
+            seen.replaceChildren(hintSeen(h.seen));
             out.textContent = r.problem || farText(r.shanten) + (r.waits.length ? '（待ち ' + r.waits.map(w => tileLabel(w.tile)).join('・') + '）' : '') + (r.discards.length && r.shanten >= 0 ? '\n切るなら ' + tileLabel(r.discards[0].tile) : '') + r.goals.map(g => `\n${g.best ? '★' : ''}${g.name}  あと${g.need}枚・なりやすさ ${g.easeText}・${g.ron}点`).join('');
-          } else out.textContent = '手牌を写してください';
-        } catch (e) { out.textContent = '読めませんでした'; } finally { busy = false; }
+          } else { seen.replaceChildren(); out.textContent = '手牌を写してください'; }
+        } catch (e) { seen.replaceChildren(); out.textContent = '読めませんでした'; } finally { busy = false; }
       }
       await new Promise(r => setTimeout(r, 200));
     }
@@ -1820,7 +1832,7 @@ function hintCam() {
     } else if (stream) v.play().catch(() => 0);
     if (failed) b.append(el('div', { className: 'note', style: 'color:#ff8a7a', textContent: failed }));
     else if (!ready) b.append(note('準備しています…（最初だけ、約5MB を読み込みます）'));
-    if (live) b.append(out);
+    if (live) b.append(seen, out);
     else {
       if (cam) b.append(chips(['横長に撮る', '縦長に撮る'], camWide ? 0 : 1, i => { camWide = !i; }));
       b.append(note('手牌だけを1列に写してください。13枚（ツモった後なら14枚）で案内します。写真と手牌は、この端末の中だけで読み、どこにも送りません。'));
