@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-I5iuKyF1MvJw1BwJQZA93khD3Yw51x/7Vl1excbNlPo=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-A0N356Y6OAALyqiajOalxq4po8gvAAMFQn9u54MbvfQ=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -2508,11 +2508,12 @@ if (window.ResizeObserver) {
 // 二本指の拡大や二度押しの拡大で、配置がずれないようにする
 document.addEventListener('gesturestart', e => e.preventDefault());
 // ───────────── カメラと役のヒントの部品（最初に使うときに受け取り、端末に控える。写真はどこにも送らない）
-const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-e8b3f7c396ba.js", "e8b3f7c396ba5a14857cb332fe243885f6cdfa27d01e274b1095a1f94babca5c"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"]}; // 名前 → [ファイル名, 中身の SHA-256]
+const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-e8b3f7c396ba.js", "e8b3f7c396ba5a14857cb332fe243885f6cdfa27d01e274b1095a1f94babca5c"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"], "play-ui": ["play-ui-6678250710e0.bin", "6678250710e0264904fa8b462ac3fb9724ef8cff898b5eb064ed23613c0d5177"], "play-core": ["play-core-288279caea00.bin", "288279caea00709d7b32ddb07d0471ff582f57fca17b95a11148d715d2c030d0"], "play-net": ["play-net-59fd82ed97c3.bin", "59fd82ed97c3af2ab2fa60362600e11e38bd6e5e32ca8690f8ffe8d20a194f8d"]}; // 名前 → [ファイル名, 中身の SHA-256]
 async function partGood(b, sha) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), v => v.toString(16).padStart(2, '0')).join('') === sha;
 }
 async function partGet(n) {
+  const ms = n.startsWith('play-') ? 600000 : 120000; // 対局の部品は約 6MB あるので、遅い回線でも待つ（引数にしない: map(partGet) で番号が渡るため）
   const [file, sha] = PARTS[n], url = new URL('../parts/' + file, location.href.split('#')[0]).href;
   let store = null;
   try {
@@ -2524,7 +2525,7 @@ async function partGet(n) {
       await store.delete(url);
     }
   } catch (e) { /* 控えられない設定でも、そのつど受け取れば使える */ }
-  const c = new AbortController(), timer = setTimeout(() => c.abort(), 120000);
+  const c = new AbortController(), timer = setTimeout(() => c.abort(), ms);
   let b;
   try {
     const r = await fetch(url, { signal: c.signal, credentials: 'omit' });
