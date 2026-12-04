@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-Y2tgeRID8UeiKBdzBGoIO1dOUXwpx/Eo9X2BOG0exfo=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-NuFpUnhi4s1iXFtmZ63G7KywdVTo7+FaJQlX8i+4Y1c=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1455,10 +1455,10 @@ function putHand(x, h, r) {
   x.fu = r.fu || 30;
   if (!x.ykm) x.pao = -1;
 }
-function tilePick(now, set, move) {
+function tilePick(now, set, move, moves) {
   return simple(now ? '牌を直す' : '牌を選ぶ', (b, f) => {
     for (const s of 'mpsz') b.append(el('div', { className: 'tiles' }, (s === 'z' ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]).map(n => tileEl(n + s, now === n + s, () => { close(); set(n + s); refresh(); }))));
-    if (now && move) b.append(H3('移す'), el('div', { className: 'chips' }, ['手牌', 'あがり牌', 'ドラ表示牌', '裏ドラ表示牌'].map((t, i) => chip(t, false, () => { close(); move(i); refresh(); }))));
+    if (now && move) b.append(H3('移す'), el('div', { className: 'chips' }, (moves || ['手牌', 'あがり牌', 'ドラ表示牌', '裏ドラ表示牌']).map((t, i) => chip(t, false, () => { close(); move(i); refresh(); }))));
     if (now) f.append(button('消す', 'red', () => { close(); set(null); refresh(); }));
     f.append(button('戻る', '', close));
   }, { keep: true });
@@ -1739,7 +1739,7 @@ async function guideOpen(yaku) {
 async function hintStart() {
   const [js, d, t] = await Promise.all(['hint.js', 'detect.mjn', 'tile.mjn'].map(partGet));
   const code = `self.exports = {}; self.module = { exports: self.exports };\n${new TextDecoder().decode(js)}\n;const H = self.module.exports.read ? self.module.exports : self.exports.read ? self.exports : self;
-    onmessage = e => { const m = e.data; try { postMessage({ id: m.id, r: m.op === 'init' ? (H.init(new Int8Array(m.a), new Int8Array(m.b)), '1') : m.op === 'read' ? H.read(new Int8Array(m.a), m.w, m.h) : H.advise(m.t) }); } catch (x) { postMessage({ id: m.id, e: String(x && x.message || x) }); } };`;
+    onmessage = e => { const m = e.data; try { postMessage({ id: m.id, r: m.op === 'init' ? (H.init(new Int8Array(m.a), new Int8Array(m.b)), '1') : m.op === 'read' ? H.read(new Int8Array(m.a), m.w, m.h) : m.op === 'tiles' ? H.tiles(new Int8Array(m.a), m.w, m.h) : H.advise(m.t) }); } catch (x) { postMessage({ id: m.id, e: String(x && x.message || x) }); } };`;
   const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = new Worker(url), waits = new Map();
   URL.revokeObjectURL(url);
   let seq = 0;
@@ -1763,6 +1763,17 @@ async function hintRead(im, x, y, cw, ch) {
   // 写った順の並び（seen）は、計算には渡さない（列挙しない）
   return Object.defineProperty({ tiles: r.hand, melds: r.melds, dora: r.dora }, 'seen', { value: seen });
 }
+/** 卓の真ん中の写真 → 4 人の河（自分・下家・対面・上家の順。各 [{tile, riichi}]）。牌はヒントの部品で見つけ、分けるのは AI の部品。 */
+async function hintRivers(im) {
+  const call = await hint(), k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = el('canvas');
+  cv.width = Math.round(im.width * k);
+  cv.height = Math.round(im.height * k);
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.drawImage(im, 0, 0, cv.width, cv.height);
+  const d = c.getImageData(0, 0, cv.width, cv.height);
+  const tiles = JSON.parse(await call({ op: 'tiles', a: d.data.buffer, w: cv.width, h: cv.height }, [d.data.buffer]));
+  return (await (await playAdviser(playPart)).rivers(tiles)).rivers;
+}
 /** 読んだ手牌の絵。写った順に並べ、理牌されていなければ理牌後の並びも出す。 */
 function hintSeen(x) {
   const rowOf = hand => el('div', { className: 'ex', style: 'margin:2px 0 6px' },
@@ -1782,11 +1793,12 @@ const hintAIModel = () => hintAIUsable() ? mem.get('hintAI', '') : '';
 const hintAIChips = () => { const l = ['', 'rl2', 'rl3']; return el('div', {}, H3('AI のおすすめ'), chips(['出さない', 'rl2', 'rl3'], Math.max(0, l.indexOf(hintAIModel())), i => mem.set('hintAI', l[i]))); };
 async function hintAI(q) { return (await playAdviser(playPart))(q); }
 /** 読んだ手（hintRead の戻り値）と場の状況 → AI の入力 */
-const hintAIQ = (model, h, q) => {
+const hintAIQ = (model, h, q, rivers) => {
   // 写った並び（あがり牌を分けたもの）は、手牌を直していないときだけ使う
   const v = h.seen && JSON.stringify(h.seen.win ? h.seen.hand.concat(h.seen.win) : h.seen.hand) === JSON.stringify(h.tiles) ? h.seen : { hand: h.tiles, win: null };
-  return { model, hand: v.hand, win: v.win, melds: h.melds, dora: h.dora, seatWind: q.seatWind, roundWind: q.roundWind, situation: q.situation || null };
+  return Object.assign({ model, hand: v.hand, win: v.win, melds: h.melds, dora: h.dora, seatWind: q.seatWind, roundWind: q.roundWind, situation: q.situation || null }, rivers ? { rivers } : {});
 };
+const RIVER_WHO = ['自分', '下家', '対面', '上家'];
 const pctText = p => p < 0.005 ? '1%未満' : Math.round(p * 100) + '%';
 const farText = n => n < 0 ? 'あがっています' : n === 0 ? '聴牌です' : `あと${n}枚で聴牌`;
 const tileLabel = t => t[1] === 'z' ? THONOR[t[0] - 1] : (t[0] === '0' ? '赤' : '') + TNUM[+t[0]] + { m: '萬', p: '筒', s: '索' }[t[1]];
@@ -1879,7 +1891,7 @@ function hintCam() {
   return s;
 }
 function hintSheet(h) {
-  let res = null, sig = '', seq = 0, wind = 1, round = 0, seat = view.seat, turn = 0, ai = null, aiSig = '';
+  let res = null, sig = '', seq = 0, wind = 1, round = 0, seat = view.seat, turn = 0, ai = null, aiSig = '', riv = null, rivBusy = false;   // riv: 読んだ河（この画面を閉じるまで）
   const s = simple('役のヒント', (b, f) => {
     const g = G();
     if (g && seat >= 0 && seat < g.n) { wind = '東南西北'.indexOf(g.winds[seat]); round = g.round % 4; }
@@ -1891,14 +1903,38 @@ function hintSheet(h) {
       const n = ++seq;
       hintAsk(q).then(r => r, () => ({ problem: '計算できませんでした' })).then(r => { if (n === seq) { res = r; if (shownSheet === s) refresh(); } });
     }
-    const model = hintAIModel(), aiKey = model + JSON.stringify(hintAIQ(model, h, q));
+    const model = hintAIModel(), aiKey = model + JSON.stringify(hintAIQ(model, h, q, riv));
     if (!model) { aiSig = ''; ai = null; }
     if (model && aiKey !== aiSig) {
       aiSig = aiKey;
       ai = null;
-      hintAI(hintAIQ(model, h, q)).then(r => ({ r }), e => ({ e: e.message })).then(x => { if (aiSig === aiKey) { ai = x; if (shownSheet === s) refresh(); } });
+      hintAI(hintAIQ(model, h, q, riv)).then(r => ({ r }), e => ({ e: e.message })).then(x => { if (aiSig === aiKey) { ai = x; if (shownSheet === s) refresh(); } });
     }
-    const aiOf = t => { const x = model && ai && ai.r && ai.r.probs.find(y => kindOf(y.tile) === kindOf(t)); return x ? el('span', { textContent: 'AI ' + pctText(x.p), style: 'color:var(--led,#ffc857);font-weight:700;white-space:nowrap' }) : ''; };
+    const danger = x => x.danger === undefined ? '' : '・当たる ' + pctText(x.danger);
+    const aiOf = t => { const x = model && ai && ai.r && ai.r.probs.find(y => kindOf(y.tile) === kindOf(t)); return x ? el('span', { textContent: 'AI ' + pctText(x.p) + danger(x), style: 'color:var(--led,#ffc857);font-weight:700;white-space:nowrap' }) : ''; };
+    // 河を撮る（卓の真ん中を自分の席から。読んだ河は直せる）
+    const rivShot = () => choosePhoto(async im => {
+      if (rivBusy) return;
+      rivBusy = true;
+      toast('河を読んでいます…');
+      try {
+        const r = await hintRivers(im);
+        if (!r.some(x => x.length)) toast('河が見つかりませんでした');
+        else { riv = r; if (shownSheet === s) refresh(); }
+      } catch (e) { toast('河を読めませんでした（' + e.message + '）'); } finally { rivBusy = false; }
+    });
+    // 直すのは、描いたときの河だけ（撮り直しで河が替わっていたら何もしない）
+    const rivRows = () => riv.map((l, w, cur) => el('div', { className: 'tiles river' }, el('span', { textContent: RIVER_WHO[w], style: 'min-width:3em;font-size:13px' }),
+      l.map((x, i) => {
+        const e = tileEl(x.tile, false, () => open(tilePick(x.tile, v => { if (riv !== cur) return; if (v) x.tile = v; else l.splice(i, 1); }, m => {
+          if (riv !== cur) return;
+          if (m < 2) { const j = i + (m ? 1 : -1); if (j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]]; }
+          else if (m === 2) x.riichi = !x.riichi;
+          else if (m - 3 !== w) { l.splice(i, 1); riv[m - 3].push(x); }
+        }, ['前へ', '後ろへ', x.riichi ? '横向き（リーチ）をやめる' : '横向き（リーチ）', ...RIVER_WHO.map(n => n + 'の河へ')])));
+        if (x.riichi) { e.style.transform = 'rotate(90deg)'; e.style.margin = '0 8px'; e.setAttribute('aria-label', tileLabel(x.tile) + '（リーチ）'); }
+        return e;
+      }), l.length < 24 ? chip('＋', false, () => open(tilePick(null, v => { if (v && riv === cur) l.push({ tile: v, riichi: false }); }))) : null));
     const line = (t, x) => el('div', { className: 'tiles' }, tileEl(t, false), el('span', { textContent: x, style: 'flex:1' }), aiOf(t));
     if (!res) b.append(note('計算しています…'));
     else if (res.problem) b.append(el('div', { className: 'note', style: 'color:#ff8a7a', textContent: res.problem }));
@@ -1913,7 +1949,13 @@ function hintSheet(h) {
         else if (!ai) b.append(note('AI が考えています…（最初だけ、約6MB を受け取ります）'));
         else if (ai.e) b.append(el('div', { className: 'note', style: 'color:#ff8a7a', textContent: ai.e }));
         else b.append(el('div', { className: 'tiles aitop' }, ai.r.probs.slice(0, 3).map(x => el('span', { style: 'display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-weight:700' }, (e => { e.disabled = true; return e; })(tileEl(x.tile, false)), pctText(x.p)))),
-          note(`${model} が、1巡目・河なしとして計算した目安です。AI が切る確率で、足すと100%になります。`));
+          note(riv ? `${model} が、読んだ河をもとに計算した目安です。AI が切る確率（足すと100%）と、ほかのだれかに当たる確率です。`
+            : `${model} が、1巡目・河なしとして計算した目安です。AI が切る確率で、足すと100%になります。`));
+        if (model) {
+          if (riv) b.append(H3('河（押すと直せます）'), ...rivRows(), row('河を撮り直す', '', rivShot), row('河を消す', '', () => { riv = null; refresh(); }));
+          else b.append(row('河を撮る', '当たる確率も出します', rivShot));
+          b.append(note('河は、卓の真ん中を自分の席から撮ってください（4人分をまとめて読みます）。鳴かれた牌は河に入りません。'));
+        }
       }
       if (res.accepts.length) b.append(H3('引くと進む牌'), el('div', { className: 'tiles' }, res.accepts.map(t => tileEl(t, false))));
       if (res.plan) b.append(H3('点数状況'), el('div', { style: 'font-weight:700', textContent: res.plan }), ...res.needs.map(note));
@@ -2564,7 +2606,7 @@ if (window.ResizeObserver) {
 // 二本指の拡大や二度押しの拡大で、配置がずれないようにする
 document.addEventListener('gesturestart', e => e.preventDefault());
 // ───────────── カメラと役のヒントの部品（最初に使うときに受け取り、端末に控える。写真はどこにも送らない）
-const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-e8b3f7c396ba.js", "e8b3f7c396ba5a14857cb332fe243885f6cdfa27d01e274b1095a1f94babca5c"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"], "play-ui": ["play-ui-6678250710e0.bin", "6678250710e0264904fa8b462ac3fb9724ef8cff898b5eb064ed23613c0d5177"], "play-core": ["play-core-5bca19b14a00.bin", "5bca19b14a00145927e7cb6d5fd713084877ba9b1c10de8bd64853872d67cc60"], "play-net": ["play-net-59fd82ed97c3.bin", "59fd82ed97c3af2ab2fa60362600e11e38bd6e5e32ca8690f8ffe8d20a194f8d"]}; // 名前 → [ファイル名, 中身の SHA-256]
+const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-9472d4cb24f8.js", "9472d4cb24f8b064b5edffc5991b1980bdb605d9c5783593c1c176c5a8646efb"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"], "play-ui": ["play-ui-031bed893731.bin", "031bed893731cfa462b99d80129b37993151eecd81d5d496df259a65371fa3cd"], "play-core": ["play-core-a7c8f88a2aee.bin", "a7c8f88a2aeedc9b7052d803491ca17e3d44715f0c7be4abe68d584f6ea8b660"], "play-net": ["play-net-59fd82ed97c3.bin", "59fd82ed97c3af2ab2fa60362600e11e38bd6e5e32ca8690f8ffe8d20a194f8d"]}; // 名前 → [ファイル名, 中身の SHA-256]
 async function partGood(b, sha) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), v => v.toString(16).padStart(2, '0')).join('') === sha;
 }
