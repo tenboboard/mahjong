@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-NuFpUnhi4s1iXFtmZ63G7KywdVTo7+FaJQlX8i+4Y1c=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-mGrr4xWvVI9VrrdVOLHTUL2mSi1oRtG3eQJ9eilSCDo=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1445,6 +1445,13 @@ function tileEl(t, on, f) {
   else { b.dataset.n = n || 5; b.append(s === 'm' ? TNUM[n] : String(n || 5), el('i', { textContent: { m: '萬', p: '筒', s: '索' }[s] })); }
   return b;
 }
+// 押せない牌の絵（ボタンの中に入れるとき用。ボタンの中にボタンを入れない）
+function tileFace(t) {
+  const b = tileEl(t, false), e = el('span', { className: b.className, style: b.getAttribute('style') + ';display:inline-block', 'aria-hidden': 'true' });
+  Object.assign(e.dataset, b.dataset);
+  e.append(...b.childNodes);
+  return e;
+}
 function putHand(x, h, r) {
   x.hand = h;
   x.pick = { names: r.yaku, open: r.open, dora: r.dora, aka: r.aka, ura: r.ura, nuki: r.nuki };
@@ -1837,7 +1844,7 @@ function hintCam() {
               else {
                 if (k !== ai_.key && !ai_.busy) {
                   ai_.busy = true;
-                  hintAI(q).then(x => { ai_.text = `\nAI（${model}）なら ${tileLabel(x.probs[0].tile)}（${pctText(x.probs[0].p)}）`; }, e => { ai_.fail = model; ai_.text = '\nAI: ' + e.message; })
+                  hintAI(q).then(x => { const w = (x.probs[0].why || [])[0]; ai_.text = `\nAI（${model}）なら ${tileLabel(x.probs[0].tile)}（${pctText(x.probs[0].p)}）` + (w ? '・' + w : ''); }, e => { ai_.fail = model; ai_.text = '\nAI: ' + e.message; })
                     .finally(() => { ai_.key = k; ai_.busy = false; });
                 }
                 ai = k === ai_.key ? ai_.text : '\nAI: 考えています…（最初だけ、約6MB を受け取ります）';
@@ -1891,7 +1898,7 @@ function hintCam() {
   return s;
 }
 function hintSheet(h) {
-  let res = null, sig = '', seq = 0, wind = 1, round = 0, seat = view.seat, turn = 0, ai = null, aiSig = '', riv = null, rivBusy = false;   // riv: 読んだ河（この画面を閉じるまで）
+  let res = null, sig = '', seq = 0, wind = 1, round = 0, seat = view.seat, turn = 0, ai = null, aiSig = '', riv = null, rivBusy = false, whyAt = 0;   // riv: 読んだ河（この画面を閉じるまで）
   const s = simple('役のヒント', (b, f) => {
     const g = G();
     if (g && seat >= 0 && seat < g.n) { wind = '東南西北'.indexOf(g.winds[seat]); round = g.round % 4; }
@@ -1908,6 +1915,7 @@ function hintSheet(h) {
     if (model && aiKey !== aiSig) {
       aiSig = aiKey;
       ai = null;
+      whyAt = 0;
       hintAI(hintAIQ(model, h, q, riv)).then(r => ({ r }), e => ({ e: e.message })).then(x => { if (aiSig === aiKey) { ai = x; if (shownSheet === s) refresh(); } });
     }
     const danger = x => x.danger === undefined ? '' : '・当たる ' + pctText(x.danger);
@@ -1948,9 +1956,20 @@ function hintSheet(h) {
         if (!model) { /* 出さない */ }
         else if (!ai) b.append(note('AI が考えています…（最初だけ、約6MB を受け取ります）'));
         else if (ai.e) b.append(el('div', { className: 'note', style: 'color:#ff8a7a', textContent: ai.e }));
-        else b.append(el('div', { className: 'tiles aitop' }, ai.r.probs.slice(0, 3).map(x => el('span', { style: 'display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-weight:700' }, (e => { e.disabled = true; return e; })(tileEl(x.tile, false)), pctText(x.p)))),
-          note(riv ? `${model} が、読んだ河をもとに計算した目安です。AI が切る確率（足すと100%）と、ほかのだれかに当たる確率です。`
-            : `${model} が、1巡目・河なしとして計算した目安です。AI が切る確率で、足すと100%になります。`));
+        else {
+          // 上位3つ。押すと、その牌を切る理由（とおすすめとの比べ）を下に出す
+          const top = ai.r.probs.slice(0, 3), at = Math.min(whyAt, top.length - 1), sel = top[at];
+          const lines = [...(sel.why || []), ...(sel.vs ? [sel.vs] : [])];
+          b.append(el('div', { className: 'tiles aitop' }, top.map((x, i) => el('button', {
+            type: 'button', 'aria-pressed': String(i === at), 'aria-label': `${tileLabel(x.tile)} ${pctText(x.p)}（押すと理由）`,
+            style: `display:inline-flex;align-items:center;gap:6px;margin-right:8px;padding:2px 6px;font:inherit;font-weight:700;color:inherit;background:none;border-radius:8px;border:2px solid ${i === at ? 'var(--led,#ffc857)' : 'transparent'}`,
+            onclick: () => { whyAt = i; refresh(); },
+          }, tileFace(x.tile), pctText(x.p)))),
+          el('div', { className: 'box aiwhy', style: 'margin:6px 0' }, el('div', { style: 'font-weight:700', textContent: at ? `${tileLabel(sel.tile)}を切ると` : `${tileLabel(sel.tile)}を切る理由` }),
+            lines.length ? el('ul', { style: 'margin:4px 0 0;padding-left:1.2em' }, lines.map(t => el('li', { textContent: t }))) : note('当てはまる理由が見つかりません')),
+          note((riv ? `${model} が、読んだ河をもとに計算した目安です。AI が切る確率（足すと100%）と、ほかのだれかに当たる確率です。`
+            : `${model} が、1巡目・河なしとして計算した目安です。AI が切る確率で、足すと100%になります。`) + '理由は、AI の答えに合う事実を選んで出した目安です（AI が考えた理由そのものではありません）。'));
+        }
         if (model) {
           if (riv) b.append(H3('河（押すと直せます）'), ...rivRows(), row('河を撮り直す', '', rivShot), row('河を消す', '', () => { riv = null; refresh(); }));
           else b.append(row('河を撮る', '当たる確率も出します', rivShot));
@@ -2606,7 +2625,7 @@ if (window.ResizeObserver) {
 // 二本指の拡大や二度押しの拡大で、配置がずれないようにする
 document.addEventListener('gesturestart', e => e.preventDefault());
 // ───────────── カメラと役のヒントの部品（最初に使うときに受け取り、端末に控える。写真はどこにも送らない）
-const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-9472d4cb24f8.js", "9472d4cb24f8b064b5edffc5991b1980bdb605d9c5783593c1c176c5a8646efb"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"], "play-ui": ["play-ui-031bed893731.bin", "031bed893731cfa462b99d80129b37993151eecd81d5d496df259a65371fa3cd"], "play-core": ["play-core-a7c8f88a2aee.bin", "a7c8f88a2aeedc9b7052d803491ca17e3d44715f0c7be4abe68d584f6ea8b660"], "play-net": ["play-net-59fd82ed97c3.bin", "59fd82ed97c3af2ab2fa60362600e11e38bd6e5e32ca8690f8ffe8d20a194f8d"]}; // 名前 → [ファイル名, 中身の SHA-256]
+const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-9472d4cb24f8.js", "9472d4cb24f8b064b5edffc5991b1980bdb605d9c5783593c1c176c5a8646efb"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"], "play-ui": ["play-ui-031bed893731.bin", "031bed893731cfa462b99d80129b37993151eecd81d5d496df259a65371fa3cd"], "play-core": ["play-core-580ef9f40c23.bin", "580ef9f40c23581c8ec015842f790e170e6c8f80b0f1f507a7fd216be4fcbdb2"], "play-net": ["play-net-59fd82ed97c3.bin", "59fd82ed97c3af2ab2fa60362600e11e38bd6e5e32ca8690f8ffe8d20a194f8d"]}; // 名前 → [ファイル名, 中身の SHA-256]
 async function partGood(b, sha) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), v => v.toString(16).padStart(2, '0')).join('') === sha;
 }
