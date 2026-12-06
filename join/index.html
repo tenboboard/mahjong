@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-tCDWQl5+WX+8bF1w/Uk1atYVEMcJn5npr1j4iwV4AyE=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BGfIBm8EveI6J7FJiuFNQ6EuGHEV3xO73SVuMACUd4o=' 'sha256-iPKLyLYse6Aryxe0IDdEbIxSBeduF+wbRTvUAmVbZjg=' 'sha256-tLOkUrpE3Jc0f2vFScSuy5cx5iV62mQmlsYXLh+aSGY='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://mahjong-gate.tenboboard.workers.dev; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1799,7 +1799,7 @@ async function hintAsk(h) {
 // AI のおすすめ（ブラウザ版だけ。「AI と対局」の部品を使う。4人打ちだけ）
 const hintAIUsable = () => typeof playAdviser === 'function' && typeof playPart === 'function' && playUsable() && (G() ? G().n : S.setup.players === 3 ? 3 : 4) === 4;
 const hintAIModel = () => hintAIUsable() ? mem.get('hintAI', '') : '';
-const hintAIChips = () => { const l = ['', 'rl2', 'rl3']; return el('div', {}, H3('AI のおすすめ'), chips(['出さない', 'rl2', 'rl3'], Math.max(0, l.indexOf(hintAIModel())), i => mem.set('hintAI', l[i]))); };
+const hintAIChips = () => { const l = ['', 'rl2', 'rl3', 'rl4']; return el('div', {}, H3('AI のおすすめ'), chips(['出さない', 'rl2', 'rl3', 'rl4'], Math.max(0, l.indexOf(hintAIModel())), i => mem.set('hintAI', l[i]))); };
 async function hintAI(q) { return (await playAdviser(playPart))(q); }
 /** 読んだ手（hintRead の戻り値）と場の状況・河・他家の鳴き → AI の入力 */
 const hintAIQ = (model, h, q, rivers, naki) => {
@@ -2716,7 +2716,7 @@ if (window.ResizeObserver) {
 // 二本指の拡大や二度押しの拡大で、配置がずれないようにする
 document.addEventListener('gesturestart', e => e.preventDefault());
 // ───────────── カメラと役のヒントの部品（最初に使うときに受け取り、端末に控える。写真はどこにも送らない）
-const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-9472d4cb24f8.js", "9472d4cb24f8b064b5edffc5991b1980bdb605d9c5783593c1c176c5a8646efb"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"], "play-ui": ["play-ui-031bed893731.bin", "031bed893731cfa462b99d80129b37993151eecd81d5d496df259a65371fa3cd"], "play-core": ["play-core-bbef5d77db6f.bin", "bbef5d77db6f7df7305f978d050a7b9030b4ae8ade68885f1c9568269118ecaf"], "play-net": ["play-net-59fd82ed97c3.bin", "59fd82ed97c3af2ab2fa60362600e11e38bd6e5e32ca8690f8ffe8d20a194f8d"]}; // 名前 → [ファイル名, 中身の SHA-256]
+const PARTS = {"guide.js": ["guide-b4b3a452ba44.js", "b4b3a452ba44dc97347f6bc549c4aecb9731e6257ada642696c6172e1f9a4866"], "hint.js": ["hint-9472d4cb24f8.js", "9472d4cb24f8b064b5edffc5991b1980bdb605d9c5783593c1c176c5a8646efb"], "detect.mjn": ["detect-d588d181684e.mjn", "d588d181684e7215468b953924ba4d45e68b72f9c20a78ed9c899b18b539754e"], "tile.mjn": ["tile-df3bbc860f90.mjn", "df3bbc860f9004e2c3fae0c59e76db3ab4310c4d0b6814ccf1bc3448d4141e50"], "play-ui": ["play-ui-b146d8185fbe.bin", "b146d8185fbeb13b02b81bfd4b6ea10faee0c3ee7f6ba951d697921052a4c802"], "play-core": ["play-core-0060c0bda5ec.bin", "0060c0bda5ec260385f545574fc870919eaeaa12e4ce94942b45b00af353e414"], "play-net": ["play-net-6accfb2ef837.bin", "6accfb2ef8375225fbf76a10819b149653bf046f46ebce644e29875971e371ae"]}; // 名前 → [ファイル名, 中身の SHA-256]
 async function partGood(b, sha) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), v => v.toString(16).padStart(2, '0')).join('') === sha;
 }
